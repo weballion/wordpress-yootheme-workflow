@@ -82,6 +82,7 @@ class Site_Checklist_Command {
 		$text  = file_get_contents( '-' === $args[0] ? 'php://stdin' : $args[0] );
 		$count = site_checklist_import( (string) $text );
 		$count || WP_CLI::error( 'записей не найдено: нужны разделы «## До запуска» или «## После запуска»' );
+		site_checklist_copy( true );
 		WP_CLI::success( "записей в файле: $count, задач на сайте: " . count( site_checklist_tasks() ) );
 	}
 

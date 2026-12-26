@@ -11,6 +11,22 @@ defined( 'ABSPATH' ) || exit;
 
 const SITE_CHECKLIST_MARKS = [ 'open' => ' ', 'waiting' => '~', 'done' => 'x', 'skipped' => '-', 'advice' => '?' ];
 
+const SITE_CHECKLIST_COPY = 'Копия чек-листа из админки, обновляется сама. Здесь не править: изменения сотрутся.';
+
+/**
+ * Write the tasks to .claude/checklist.md of a local site. A file that is not our copy is left alone unless forced:
+ * it may be a list not imported yet.
+ */
+function site_checklist_copy( bool $force = false ): void {
+	$file = ABSPATH . '.claude/checklist.md';
+	if ( 'production' === wp_get_environment_type() || ! is_dir( dirname( $file ) ) ) {
+		return;
+	}
+	if ( $force || ! file_exists( $file ) || str_contains( file_get_contents( $file ), SITE_CHECKLIST_COPY ) ) {
+		file_put_contents( $file, site_checklist_export() );
+	}
+}
+
 /**
  * Import tasks; tasks the site already has keep their status, note and result.
  */
@@ -51,7 +67,7 @@ function site_checklist_fill( string $id, string $field, string $text ): void {
  * Tasks as Markdown.
  */
 function site_checklist_export(): string {
-	$out = "# Чек-лист работ\n";
+	$out = "# Чек-лист работ\n\n" . SITE_CHECKLIST_COPY . "\n";
 	foreach ( SITE_CHECKLIST_STAGES as $stage => $label ) {
 		$out .= "\n## $label\n";
 		foreach ( site_checklist_sections( $stage ) as $section => $tasks ) {

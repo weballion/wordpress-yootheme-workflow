@@ -26,10 +26,11 @@ function site_checklist_tasks(): array {
 }
 
 /**
- * Save all tasks.
+ * Save all tasks and refresh their copy in the file.
  */
 function site_checklist_save( array $tasks ): void {
 	update_option( SITE_CHECKLIST_OPTION, $tasks, false );
+	site_checklist_copy();
 }
 
 /**
