@@ -16,7 +16,7 @@ PATTERNS = {
     "IP address": r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}\b",
     "email": r"[\w.+-]+@(?!example\.(?:com|org)\b)[\w-]+\.[a-z]{2,}\b",
     "home or server path": r"/(?:Users|home|var/www)/[\w.-]+",
-    "URL": r"https?://(?!(?:[\w-]+\.)*(?:example\.com|wordpress\.org|yootheme\.com|woocommerce\.com|wp-cli\.org|claude\.com)\b)[\w.-]+",
+    "URL": r"https?://(?!(?:[\w-]+\.)*(?:example\.com|example\.local|wordpress\.org|yootheme\.com|woocommerce\.com|wp-cli\.org|claude\.com)\b)[\w.-]+",
     "Airtable ID": r"\b(?:app|tbl|fld|rec|wfl|viw)(?=\w*\d)(?=\w*[A-Z])\w{14}\b",
     "token": r"\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|pat\w{14}\.\w{20,}|\d{8,10}:[\w-]{35})",
     "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
