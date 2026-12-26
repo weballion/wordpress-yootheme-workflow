@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuse a commit that changes the code of the site-checklist plugin but not its Version.
+dir=assets/site-checklist
+main=$dir/site-checklist.php
+git rev-parse -q --verify HEAD >/dev/null || exit 0
+git cat-file -e "HEAD:$main" 2>/dev/null || exit 0
+git diff --cached --quiet -- "$dir" && exit 0
+if git diff --cached -U0 -- "$main" | grep -q '^+ \* Version:'; then
+	exit 0
+fi
+echo "check-plugin: $dir changed, raise Version in $main" >&2
+exit 1

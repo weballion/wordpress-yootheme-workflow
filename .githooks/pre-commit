@@ -1,2 +1,2 @@
 #!/bin/sh
-exec scripts/check-private
+scripts/check-private && scripts/check-plugin
