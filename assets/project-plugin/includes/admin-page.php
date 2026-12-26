@@ -1,12 +1,14 @@
 <?php
 /**
- * Project page in the admin: what needs attention and what the plugin does.
+ * Top-level menu of the project in the admin: overview (what needs attention, what the plugin does) and the checklist.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'admin_menu', function () {
-	add_options_page( 'Site Project', 'Site Project', 'manage_options', 'site-project-core', 'site_project_page' );
+	add_menu_page( 'Site Project', 'Site Project' . site_checklist_badge(), 'manage_options', 'site-project-core', 'site_project_page', 'dashicons-admin-site-alt3', 3 );
+	add_submenu_page( 'site-project-core', 'Site Project', 'Обзор', 'manage_options', 'site-project-core', 'site_project_page' );
+	add_submenu_page( 'site-project-core', 'Чек-лист работ', 'Чек-лист' . site_checklist_badge(), 'manage_options', 'site-checklist', 'site_checklist_page' );
 } );
 
 /**

@@ -26,8 +26,9 @@ echo "- опрос: ${quiz:-отметки нет}"
 own=$(rules .claude/CLAUDE.md)
 echo "- наши правила: ${own:-нет}, в скиле: $(rules "$SKILL/assets/CLAUDE.md")"
 
-plugin=wp-content/plugins/site-checklist/site-checklist.php
-echo "- плагин site-checklist: $([[ -f $plugin ]] && version $plugin || echo нет), в скиле: $(version "$SKILL/assets/site-checklist/site-checklist.php")"
+checklist=$(ls wp-content/plugins/*/includes/checklist/checklist.php 2>/dev/null | head -n 1)
+echo "- чек-лист в плагине проекта: ${checklist:+$(cut -d/ -f3 <<<"$checklist") }$([[ -n "$checklist" ]] && version "$checklist" || echo нет), в скиле: $(version "$SKILL/assets/project-plugin/includes/checklist/checklist.php")"
+[[ -d wp-content/plugins/site-checklist ]] && echo "- отдельный плагин site-checklist: есть, перенести в плагин проекта"
 
 if [[ -f wp-load.php ]]; then
 	echo; echo "Темы:"

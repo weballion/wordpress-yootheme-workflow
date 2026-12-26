@@ -13,11 +13,13 @@ const SITE_CHECKLIST_BUTTONS = [
 	'advice'  => [ 'open' => 'В задачи', 'skipped' => 'Не нужно' ],
 ];
 
-add_action( 'admin_menu', function () {
-	$open  = site_checklist_open( 'before' ) ?: site_checklist_open( 'after' );
-	$badge = $open ? sprintf( ' <span class="awaiting-mod">%d</span>', $open ) : '';
-	add_menu_page( 'Чек-лист работ', 'Чек-лист' . $badge, 'manage_options', 'site-checklist', 'site_checklist_page', 'dashicons-yes-alt', 3 );
-} );
+/**
+ * Number of tasks to do now, as a menu badge. The menu item itself is added by the page of the project.
+ */
+function site_checklist_badge(): string {
+	$open = site_checklist_open( 'before' ) ?: site_checklist_open( 'after' );
+	return $open ? sprintf( ' <span class="awaiting-mod">%d</span>', $open ) : '';
+}
 
 add_action( 'admin_post_site_checklist', 'site_checklist_handle' );
 

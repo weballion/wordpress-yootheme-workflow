@@ -15,8 +15,9 @@ const SITE_PROJECT_DIR = __DIR__;
  * Modules: file in includes/ => name and what it does, shown on the project page in the admin.
  */
 const SITE_PROJECT_MODULES = [
-	'acf'    => [ 'Поля ACF', 'Группы полей хранятся файлами в acf-json/. На проде меню ACF скрыто.' ],
-	'images' => [ 'Фото', 'Большие фото уменьшаются до 1600 px, лишние размеры не создаются.' ],
+	'checklist/checklist' => [ 'Чек-лист', 'Работы до и после запуска, рекомендации и журнал решений.' ],
+	'acf'                 => [ 'Поля ACF', 'Группы полей хранятся файлами в acf-json/. На проде меню ACF скрыто.' ],
+	'images'              => [ 'Фото', 'Большие фото уменьшаются до 1600 px, лишние размеры не создаются.' ],
 ];
 
 foreach ( array_keys( SITE_PROJECT_MODULES ) as $site_project_module ) {

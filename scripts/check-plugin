@@ -1,7 +1,7 @@
 #!/bin/sh
-# Refuse a commit that changes the code of the site-checklist plugin but not its Version.
-dir=assets/site-checklist
-main=$dir/site-checklist.php
+# Refuse a commit that changes the code of the checklist module but not its Version.
+dir=assets/project-plugin/includes/checklist
+main=$dir/checklist.php
 git rev-parse -q --verify HEAD >/dev/null || exit 0
 git cat-file -e "HEAD:$main" 2>/dev/null || exit 0
 git diff --cached --quiet -- "$dir" && exit 0
