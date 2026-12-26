@@ -1,0 +1,64 @@
+<?php
+/**
+ * "Настройки сайта" on the project page: what is in effect right now, read from the site. Nothing is stored or changed here.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Rows: name => [ current value, where it is changed ]. Add settings of the project here.
+ */
+function site_project_settings(): array {
+	$threshold = (int) apply_filters( 'big_image_size_threshold', 2560, [ 0, 0 ], '', 0 );
+	$sizes     = apply_filters( 'intermediate_image_sizes_advanced', wp_get_registered_image_subsizes(), [], 0 );
+	$comments  = apply_filters( 'comments_open', 'open' === get_option( 'default_comment_status' ), 0 );
+	return [
+		'Поисковики'          => [ get_option( 'blog_public' ) ? 'открыт' : 'закрыт', 'Настройки → Чтение' ],
+		'Постоянные ссылки'   => [ get_option( 'permalink_structure' ) ?: 'выключены', 'Настройки → Постоянные ссылки' ],
+		'Версии страницы'     => [ site_project_revisions(), 'WP_POST_REVISIONS в wp-config.php' ],
+		'Политика'            => [ site_project_privacy(), 'Настройки → Приватность' ],
+		'Комментарии'         => [ $comments ? 'включены' : 'выключены', 'модуль comments или Настройки → Обсуждение' ],
+		'Тема'                => [ wp_get_theme()->get( 'Name' ) . ( is_child_theme() ? ', дочерняя' : ', не дочерняя' ), 'Внешний вид → Темы' ],
+		'Новые фото'          => [ $threshold ? "уменьшаются до $threshold px" : 'не уменьшаются', 'модуль image-limit' ],
+		'Миниатюры'           => [ implode( ', ', array_keys( $sizes ) ) ?: 'не создаются', 'модуль image-sizes' ],
+	] + site_project_yootheme();
+}
+
+/**
+ * Limit of page revisions.
+ */
+function site_project_revisions(): string {
+	if ( true === WP_POST_REVISIONS || (int) WP_POST_REVISIONS < 0 ) {
+		return 'без ограничения';
+	}
+	return (int) WP_POST_REVISIONS ? 'не больше ' . (int) WP_POST_REVISIONS : 'не хранятся';
+}
+
+/**
+ * State of the privacy policy page.
+ */
+function site_project_privacy(): string {
+	if ( ! get_privacy_policy_url() ) {
+		return 'нет опубликованной страницы';
+	}
+	return trim( get_post( (int) get_option( 'wp_page_for_privacy_policy' ) )->post_content ) ? 'опубликована' : 'опубликована, но пустая';
+}
+
+/**
+ * Rows from the YOOtheme customizer. No YOOtheme settings, no rows.
+ */
+function site_project_yootheme(): array {
+	$mods   = (array) get_option( 'theme_mods_' . get_stylesheet(), [] ); // Not get_theme_mod(): YOOtheme filters it.
+	$config = json_decode( $mods['config'] ?? '', true );
+	if ( ! $config ) {
+		return [];
+	}
+	$state = fn( $key, $on, $off ) => isset( $config[ $key ] ) ? ( $config[ $key ] ? $on : $off ) : 'не задано';
+	$where = 'YOOtheme → Настройки → Дополнительно';
+	return [
+		'YOOtheme: WebP'                => [ $state( 'webp', 'включён', 'выключен' ), $where ],
+		'YOOtheme: качество PNG в WebP' => [ (string) ( $config['image_quality_png_webp'] ?? 'не задано' ), $where ],
+		'YOOtheme: лишние абзацы'       => [ $state( 'disable_wpautop', 'не добавляются', 'добавляются' ), $where ],
+		'YOOtheme: скрипт эмодзи'       => [ $state( 'disable_emojis', 'не грузится', 'грузится' ), $where ],
+	];
+}
