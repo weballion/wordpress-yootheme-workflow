@@ -21,6 +21,8 @@ echo; echo "Документы:"
 for f in CLAUDE.md .claude/CLAUDE.md .claude/brief.md .claude/TZ.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do
 	echo "- $f: $([[ -f "$f" ]] && echo "есть, строк $(wc -l <"$f" | tr -d ' ')" || echo нет)"
 done
+quiz=$(cat .claude/CLAUDE.md CLAUDE.md 2>/dev/null | sed -nE 's/^- Опрос: *//p' | head -n 1)
+echo "- опрос: ${quiz:-отметки нет}"
 own=$(rules .claude/CLAUDE.md)
 echo "- наши правила: ${own:-нет}, в скиле: $(rules "$SKILL/assets/CLAUDE.md")"
 
