@@ -1,0 +1,42 @@
+#!/bin/bash
+# Create the child theme and the project plugin from the templates of the skill, under the name of the project.
+# Nothing is activated and nothing existing is overwritten.
+#
+# Usage, from the WordPress root: <skill>/scripts/scaffold <slug> "<Project name>" [theme|plugin]
+#   slug: latin letters, digits and hyphens, for example beauty-salon
+set -euo pipefail
+export LC_ALL=en_US.UTF-8
+ASSETS=$(cd "$(dirname "$0")/../assets" && pwd)
+slug=${1:-}
+name=${2:-}
+only=${3:-}
+
+[[ "$slug" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ && -n "$name" && "$only" =~ ^(theme|plugin)?$ ]] || {
+	echo 'Нужно: scaffold <slug латиницей> "<Название>" [theme|plugin]' >&2
+	exit 1
+}
+[[ "$name" =~ [\'\"\<\>\\] || "$name" == *'*/'* ]] && { echo "Название — без кавычек, < > и \\" >&2; exit 1; }
+[[ -f wp-load.php ]] || { echo "Запускать из корня WordPress." >&2; exit 1; }
+
+theme=wp-content/themes/yootheme-$slug
+plugin=wp-content/plugins/$slug-core
+[[ "$only" == plugin ]] && theme=
+[[ "$only" == theme ]] && plugin=
+for dir in $theme $plugin; do
+	[[ -e "$dir" ]] && { echo "Уже есть: $dir" >&2; exit 1; }
+done
+
+# Copy a template and put the project name in: create <template> <target>.
+create() {
+	cp -R "$ASSETS/$1" "$2"
+	local prefix=${slug//-/_}
+	SLUG=$slug NAME=$name PREFIX=$prefix find "$2" -type f -exec perl -pi -e '
+		s/site-project/$ENV{SLUG}/g; s/site_project/$ENV{PREFIX}/g; s/SITE_PROJECT/uc $ENV{PREFIX}/ge; s/Site Project/$ENV{NAME}/g' {} +
+	echo "Создано: $2"
+}
+[[ -n "$theme" ]] && create child-theme "$theme"
+if [[ -n "$plugin" ]]; then
+	create project-plugin "$plugin"
+	mv "$plugin/site-project-core.php" "$plugin/$slug-core.php"
+fi
+exit 0
