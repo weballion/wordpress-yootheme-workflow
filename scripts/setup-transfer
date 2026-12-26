@@ -3,15 +3,14 @@
 
 Usage, from the WordPress root: <skill>/scripts/setup-transfer <Host from ~/.ssh/config> <site folder on the server> [<WP-CLI command there>]
 """
-import json
 import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import CONFIG, ROOT, Prod, fail, local_wp  # noqa: E402
+from transfer import CONFIG, ROOT, Prod, answer, fail, local_wp, php_answer  # noqa: E402
 
-INFO = 'echo json_encode( [ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ] );'
+INFO = php_answer('[ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ]')
 
 
 def main():
@@ -24,8 +23,8 @@ def main():
     prod = Prod(sys.argv[1], sys.argv[2], wp)
 
     prod.shell("test -f wp-load.php && command -v rsync")
-    there = json.loads(prod.wp(f"eval '{INFO}'"))
-    here = json.loads(local_wp(["eval", INFO]))
+    there = answer(prod.wp(f"eval '{INFO}'"))
+    here = answer(local_wp(["eval", INFO]))
     if there["home"] == here["home"]:
         fail(f"у обоих сайтов один адрес {here['home']}: это не прод")
 

@@ -39,4 +39,5 @@ if ( $existing ) {
 is_wp_error( $id ) && WP_CLI::error( $id->get_error_message() );
 clean_post_cache( $id );
 get_post( $id )->post_content === $new['content'] || WP_CLI::error( "Страница $id сохранена, но её макет отличается от исходного." );
-echo get_page_uri( $id ) === $path ? 'ok' : 'Адрес страницы получился другим: ' . get_page_uri( $id );
+$result = get_page_uri( $id ) === $path ? 'ok' : 'Адрес страницы получился другим: ' . get_page_uri( $id );
+echo $transfer_marks[0], wp_json_encode( $result ), $transfer_marks[1];

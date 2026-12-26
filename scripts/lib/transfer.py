@@ -10,6 +10,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[2]
 LIB = Path(__file__).resolve().parent
+# Around the JSON that our PHP prints: other plugins may print warnings before and after it.
+MARKS = ("[[transfer:", ":transfer]]")
 ROOT = Path.cwd()
 CONFIG = ROOT / ".claude/transfer.conf"
 STATE = ROOT / ".claude/transfer-state.json"
@@ -30,6 +32,20 @@ def run(cmd, stdin=None):
     if r.returncode:
         fail(f"команда не выполнена: {cmd[0]} … (код {r.returncode})\n{r.stderr.strip() or r.stdout.strip()}")
     return r.stdout
+
+
+def answer(output):
+    """JSON that our PHP printed between the marks; anything else in the output is ignored."""
+    _, start, rest = output.rpartition(MARKS[0])
+    text, end, _ = rest.partition(MARKS[1])
+    if not start or not end:
+        fail(f"сайт не вернул ожидаемый ответ. Что пришло вместо него:\n{output.strip()[:600] or '(пусто)'}")
+    return json.loads(text)
+
+
+def php_answer(expression):
+    """PHP code for "wp eval" that prints a value for answer(). No single quotes: it goes to a shell on prod."""
+    return f'echo "{MARKS[0]}", json_encode( {expression} ), "{MARKS[1]}";'
 
 
 class Prod:
@@ -88,7 +104,31 @@ def local_wp(command, stdin=None):
 def php(file, data):
     """Code of a lib PHP file with `data` available as $transfer_data."""
     payload = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode()
-    return f"<?php $transfer_data = json_decode( base64_decode( '{payload}' ), true ); ?>\n" + (LIB / file).read_text()
+    marks = f"$transfer_marks = [ '{MARKS[0]}', '{MARKS[1]}' ];"
+    return f"<?php $transfer_data = json_decode( base64_decode( '{payload}' ), true ); {marks} ?>\n" + (LIB / file).read_text()
+
+
+def to_prod(text, here, there):
+    """Replace the address of the local site with the prod one: http, https or //, also with slashes escaped in JSON."""
+    host, *folders = here.partition("://")[2].split("/")
+    slash = r"(?P=esc)/"
+    local = slash.join(map(re.escape, [host, *folders]))
+    pattern = rf"(?P<scheme>https?:|(?<![:\w\\/]))(?P<esc>\\*)/{slash}{local}(?![\w-]|:\d|\.\w)"
+
+    def address(match):
+        return (there if match["scheme"] else "//" + there.partition("://")[2]).replace("/", match["esc"] + "/")
+
+    return re.sub(pattern, address, text, flags=re.I)
+
+
+def local_left(text, here, there):
+    """Places where the local address is still named, with some text around."""
+    here, there = (home.partition("://")[2] for home in (here, there))
+    if here.partition("/")[0] != there.partition("/")[0]:
+        here, there = here.partition("/")[0], there.partition("/")[0]
+    text = re.sub(re.escape(there), "…", text, flags=re.I)
+    return [text[max(0, m.start() - 40):m.end() + 40].replace("\n", " ")
+            for m in re.finditer(rf"(?:(?<![\w-])|(?<=%2F)){re.escape(here)}(?![\w-]|\.\w)", text, re.I)]
 
 
 def digest(value):

@@ -16,7 +16,7 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import ROOT, STATE, arguments, backup_folder, check_site, config, confirm, digest, fail, local_wp, php  # noqa: E402
+from transfer import ROOT, STATE, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, local_left, local_wp, php, to_prod  # noqa: E402
 
 NAMES = {"title": "Заголовок", "status": "Статус", "excerpt": "Цитата", "order": "Порядок", "template": "Шаблон"}
 UPLOADS = "wp-content/uploads/"
@@ -84,12 +84,12 @@ def main():
         sys.exit(__doc__)
     path = names[0].strip("/")
     prod = config()
-    here = json.loads(local_wp(["eval-file", "-"], php("page-export.php", {"path": path})))
-    there = json.loads(prod.wp("eval-file -", php("page-export.php", {"path": path})))
+    here = answer(local_wp(["eval-file", "-"], php("page-export.php", {"path": path})))
+    there = answer(prod.wp("eval-file -", php("page-export.php", {"path": path})))
     page, old = here["page"], there["page"]
     page or fail(f"здесь нет страницы {path}")
-    for a, b in ((here["home"], there["home"]), (here["home"].replace("/", "\\/"), there["home"].replace("/", "\\/"))):
-        page["content"] = page["content"].replace(a, b)
+    texts = ("title", "excerpt", "content")
+    page.update({key: to_prod(page[key], here["home"], there["home"]) for key in texts})
 
     print(f"Страница {path} -> {there['home']}")
     if old is None:
@@ -112,6 +112,8 @@ def main():
     for name, what in copied.items():
         print(f"  {name}: {what}")
 
+    for place in dict.fromkeys(p for key in texts for p in local_left(page[key], here["home"], there["home"])):
+        print(f"Внимание: остался адрес локального сайта: …{place}…")
     for name in missing:
         print(f"Внимание: нет файла {name}")
     for item in dict.fromkeys(site_ids(layout(page["content"]) or page["content"])):
@@ -146,10 +148,10 @@ def main():
     if copied:
         prod.rsync(["-lcR"], "./", prod.path(), list(copied))
     if old != page:
-        result = prod.wp("eval-file -", php("page-import.php", {
-            "path": path, "page": page, "old_md5": hashlib.md5(old["content"].encode()).hexdigest() if old else ""})).strip()
+        result = answer(prod.wp("eval-file -", php("page-import.php", {
+            "path": path, "page": page, "old_md5": hashlib.md5(old["content"].encode()).hexdigest() if old else ""})))
         result == "ok" or fail(result)
-    saved = json.loads(prod.wp("eval-file -", php("page-export.php", {"path": path})))
+    saved = answer(prod.wp("eval-file -", php("page-export.php", {"path": path})))
     state[path] = digest(saved["page"])
     STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n")
     print("Перенесено, отличий нет." if saved["page"] == page else "ОСТАЛИСЬ ОТЛИЧИЯ: показать их повторным запуском.")

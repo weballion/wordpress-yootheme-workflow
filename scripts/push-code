@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import ROOT, arguments, backup_folder, check_site, config, confirm, digest, fail, run  # noqa: E402
+from transfer import ROOT, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, php_answer, run  # noqa: E402
 
 EXCLUDE = [f"--exclude={name}" for name in (".git", ".DS_Store", "node_modules", "*.log")]
 # Files that YOOtheme makes on the server itself.
@@ -64,7 +64,7 @@ def main():
         sys.exit(__doc__)
     prod = config()
     paths = list(dict.fromkeys(folder(n) for n in names))
-    home = prod.wp("option get home").strip()
+    home = answer(prod.wp(f"eval '{php_answer('home_url()')}'"))
     plan, older = {}, []
     print(f"Прод: {home}")
     for path in paths:
