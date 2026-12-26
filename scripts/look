@@ -44,7 +44,7 @@ if [[ -f wp-load.php ]]; then
 	if error=$("$WP" core version 2>&1 >/dev/null); then
 		"$WP" eval '
 			$n = fn( $t ) => (int) ( wp_count_posts( $t )->publish ?? 0 );
-			printf( "- адрес: %s, название: %s\n- активная тема: %s\n- индексация: %s, постоянные ссылки: %s\n", home_url(), get_bloginfo( "name" ), get_stylesheet() . ", новейшая стандартная: " . ( ( $d = WP_Theme::get_core_default_theme() ) ? $d->get_stylesheet() : "нет" ), get_option( "blog_public" ) ? "открыта" : "закрыта", get_option( "permalink_structure" ) ?: "выключены" );
+			printf( "- PHP: " . PHP_VERSION . "\n- адрес: %s, название: %s\n- активная тема: %s\n- индексация: %s, постоянные ссылки: %s\n", home_url(), get_bloginfo( "name" ), get_stylesheet() . ", новейшая стандартная: " . ( ( $d = WP_Theme::get_core_default_theme() ) ? $d->get_stylesheet() : "нет" ), get_option( "blog_public" ) ? "открыта" : "закрыта", get_option( "permalink_structure" ) ?: "выключены" );
 			printf( "- страниц: %d, записей: %d, товаров: %d\n- активные плагины: %s\n", $n( "page" ), $n( "post" ), $n( "product" ), implode( ", ", array_map( "dirname", (array) get_option( "active_plugins" ) ) ) ?: "нет" );
 		' || true
 	else

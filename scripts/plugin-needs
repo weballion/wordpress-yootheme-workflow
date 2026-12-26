@@ -1,0 +1,23 @@
+#!/bin/bash
+# What plugins from wordpress.org need, compared with this site. Read-only: installs nothing.
+#
+# Usage, from the WordPress root: <skill>/scripts/plugin-needs <slug> [<slug> ...]
+[[ $# -gt 0 && -f wp-load.php ]] || { echo "Нужно, из корня WordPress: plugin-needs <slug> [<slug> ...]" >&2; exit 1; }
+"$(cd "$(dirname "$0")" && pwd)/wp" eval '
+	require_once ABSPATH . "wp-admin/includes/plugin-install.php";
+	$wp = get_bloginfo( "version" );
+	$min = "0";
+	echo "Сайт: PHP ", PHP_VERSION, ", WordPress $wp\n";
+	foreach ( $args as $slug ) {
+		$info = plugins_api( "plugin_information", [ "slug" => $slug, "fields" => [ "sections" => false ] ] );
+		if ( is_wp_error( $info ) ) {
+			echo "- $slug: нет данных (", $info->get_error_message(), ")\n";
+			continue;
+		}
+		$php = $info->requires_php ?: "0";
+		$min = version_compare( $php, $min, ">" ) ? $php : $min;
+		$ok  = is_php_version_compatible( $php ) && is_wp_version_compatible( $info->requires ?: "0" );
+		printf( "- %s %s: PHP от %s, WordPress от %s — %s\n", $slug, $info->version, $php ?: "не указано", $info->requires ?: "не указано", $ok ? "подходит" : "НЕ ПОДХОДИТ" );
+	}
+	echo "Всем вместе нужен PHP от ", $min ?: "не указано", "\n";
+' "$@"
