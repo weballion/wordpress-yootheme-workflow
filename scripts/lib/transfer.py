@@ -1,4 +1,4 @@
-"""Shared code of setup-transfer, push-code and push-page: config of the site, calls to prod, plan codes, backups."""
+"""Shared code of setup-transfer, push-code, push-page and push-yootheme: config of the site, calls to prod, plan codes, backups."""
 import base64
 import datetime
 import hashlib
@@ -101,11 +101,11 @@ def local_wp(command, stdin=None):
     return run([str(SKILL / "scripts/wp"), *command], stdin)
 
 
-def php(file, data):
-    """Code of a lib PHP file with `data` available as $transfer_data."""
+def php(files, data):
+    """Code of a lib PHP file, or of several joined, with `data` available as $transfer_data."""
     payload = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode()
     marks = f"$transfer_marks = [ '{MARKS[0]}', '{MARKS[1]}' ];"
-    return f"<?php $transfer_data = json_decode( base64_decode( '{payload}' ), true ); {marks} ?>\n" + (LIB / file).read_text()
+    return f"<?php $transfer_data = json_decode( base64_decode( '{payload}' ), true ); {marks} ?>\n" + "\n?>\n".join((LIB / file).read_text() for file in files.split())
 
 
 def to_prod(text, here, there):

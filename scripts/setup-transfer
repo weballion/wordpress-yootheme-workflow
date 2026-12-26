@@ -30,7 +30,7 @@ def main():
 
     clear = f"{wp} cache-enabler clear" if there["cache"] else ""
     CONFIG.parent.mkdir(exist_ok=True)
-    CONFIG.write_text(f"# Transfer to prod: scripts push-code and push-page. No keys or passwords here.\nssh={prod.ssh}\nroot={prod.root}\nwp={wp}\nclear_cache={clear}\n")
+    CONFIG.write_text(f"# Transfer to prod: scripts push-code, push-page and push-yootheme. No keys or passwords here.\nssh={prod.ssh}\nroot={prod.root}\nwp={wp}\nclear_cache={clear}\n")
     print(f"Прод: {there['home']}, WordPress {there['wp']}, PHP {there['php']}")
     print(f"Локально: {here['home']}, WordPress {here['wp']}, PHP {here['php']}")
     print("Сброс кэша страниц:", clear or "команды нет; есть кэш — вписать её в clear_cache")

@@ -1,0 +1,30 @@
+#!/bin/bash
+# FileBird folders of the media library: create a folder by its path and put attachments into it. Nothing is deleted.
+#
+# Usage, from the WordPress root: <skill>/scripts/media-folder                               show all folders
+#                                 <skill>/scripts/media-folder "Сайт/Логотипы" [<ID> ...]    create, put attachments there
+FOLDER="${1:-}" IDS="${*:2}" "$(cd "$(dirname "$0")" && pwd)/wp" eval '
+	use FileBird\Model\Folder;
+	class_exists( Folder::class ) || WP_CLI::error( "FileBird не установлен или выключен: папок в медиатеке нет." );
+	$ids = array_filter( explode( " ", getenv( "IDS" ) ) );
+	foreach ( $ids as $id ) {
+		"attachment" === get_post_type( (int) $id ) || WP_CLI::error( "Нет файла медиатеки с ID $id." );
+	}
+	$parent = 0;
+	foreach ( array_filter( array_map( "trim", explode( "/", getenv( "FOLDER" ) ) ) ) as $name ) {
+		$parent = (int) Folder::newOrGet( $name, $parent, true, 0 )["id"]; // 0: shared folders, not of one user.
+	}
+	$ids && Folder::setFoldersForPosts( $ids, [ $parent ], true, 0 );
+
+	global $wpdb;
+	$folders = $wpdb->get_results( "SELECT f.id, f.name, f.parent, COUNT( a.attachment_id ) AS files FROM {$wpdb->prefix}fbv f
+		LEFT JOIN {$wpdb->prefix}fbv_attachment_folder a ON a.folder_id = f.id WHERE f.created_by = 0 GROUP BY f.id, f.name, f.parent, f.ord ORDER BY f.ord, f.id" );
+	$show = function ( $parent, $indent ) use ( &$show, $folders ) {
+		foreach ( wp_list_filter( $folders, [ "parent" => $parent ] ) as $folder ) {
+			echo "$indent- {$folder->name}: {$folder->files}\n";
+			$show( $folder->id, "$indent  " );
+		}
+	};
+	echo $folders ? "" : "Папок нет.\n";
+	$show( 0, "" );
+'

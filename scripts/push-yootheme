@@ -1,0 +1,147 @@
+#!/usr/bin/env -S uv run --no-project python -IB
+"""Push YOOtheme templates, customizer settings and menus from the local site to prod. Without --apply only shows the differences.
+
+Usage, from the WordPress root: <skill>/scripts/push-yootheme <what> [--over-prod] [--apply <code>]
+  (nothing)               list everything and what differs
+  template <ID or name>   one template of the builder
+  settings <key> ...      named keys of the customizer
+  menu <slug or name>     one menu: items, their settings, locations
+  restore <yootheme.json> the version of prod saved before a transfer
+  <code>                  printed with the differences; stops working when anything changes on either site
+  --over-prod             replace what was edited on prod after the last transfer
+
+IDs of terms, pages, menus and menu items are found on prod by slug. Nothing else on prod changes, nothing is deleted
+except items missing in the pushed menu.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from layout import files_to_copy, fingerprints, keep_replaced, pictures, show_diff, warn  # noqa: E402
+from transfer import ROOT, STATE, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, local_wp, php, to_prod  # noqa: E402
+
+KINDS = {"template": "Шаблоны", "settings": "Настройки", "menu": "Меню"}
+STYLE = {"less", "style", "custom_less"}
+EXPORT = "yootheme-refs.php yootheme-export.php"
+IMPORT = "yootheme-refs.php yootheme-import.php"
+
+
+def title(kind, name, value):
+    """Key with the name of the template or menu; settings have only keys."""
+    return name if kind == "settings" else f"{name} «{value.get('name', '')}»"
+
+
+def show_all(here, there):
+    """List everything on both sites with its state."""
+    for kind, heading in KINDS.items():
+        print(f"\n{heading}:")
+        ours, theirs = here[kind], there[kind]
+        for name in dict.fromkeys([*ours, *theirs]):
+            state = "только на проде" if name not in ours else "только здесь" if name not in theirs else "одинаково" if ours[name] == theirs[name] else "ОТЛИЧАЕТСЯ"
+            print(f"  {state:16} {title(kind, name, ours.get(name, theirs.get(name)))}")
+    common = [[key for key in side if key in here["template"] and key in there["template"]] for side in (here["template"], there["template"])]
+    if common[0] != common[1]:
+        print("\nВнимание: порядок шаблонов отличается, а срабатывает верхний подходящий. Порядок этой командой не переносится.")
+
+
+def choose(names, here):
+    """What to push from the command line: (kind, {name: value})."""
+    kind, *keys = names
+    if kind == "restore" and len(keys) == 1:
+        saved = json.loads(Path(keys[0]).read_text())
+        return saved["kind"], {name: value for name, value in saved["values"].items() if value is not None}
+    if kind not in KINDS or not keys or (kind != "settings" and len(keys) > 1):
+        sys.exit(__doc__)
+    ours = here[kind]
+    if kind != "settings" and keys[0] not in ours:
+        keys = [key for key, value in ours.items() if value.get("name") == keys[0]]
+        len(keys) == 1 or fail(f"с названием «{names[1]}» найдено: {len(keys)}. Взять ключ из списка: push-yootheme без параметров.")
+    lost = [key for key in keys if key not in ours]
+    lost and fail(f"здесь нет: {', '.join(lost)}")
+    return kind, {key: ours[key] for key in keys}
+
+
+def show(kind, values, there):
+    """Print the differences and return the values that differ."""
+    changed = {}
+    for name, value in values.items():
+        print(f"\n{title(kind, name, value)}")
+        if name not in there[kind]:
+            print("  на проде нет, будет создано")
+        elif there[kind][name] == value:
+            print("  на проде так же")
+            continue
+        else:
+            show_diff(there[kind][name], value)
+        changed[name] = value
+    return changed
+
+
+def check(kind, changed, here, there):
+    """Stop where the transfer makes no sense, warn where it needs more steps."""
+    if kind != "template":
+        there["ready"] or fail("на проде нет настроек YOOtheme: открыть там кастомайзер и сохранить один раз.")
+        here["theme"] == there["theme"] or fail(f"на проде включена тема {there['theme']}, здесь {here['theme']}: настройки хранятся у каждой темы свои.")
+    if here["version"] != there["version"]:
+        print(f"Внимание: версии YOOtheme разные: на проде {there['version']}, здесь {here['version']}.")
+    if STYLE & changed.keys() and kind == "settings":
+        print(f"Внимание: вид сайта берётся из готового CSS: вместе с этим перенести push-code {here['theme']}.")
+
+
+def main():
+    names, code, over = arguments(__doc__)
+    prod = config()
+    here = answer(local_wp(["eval-file", "-"], php(EXPORT, {})))
+    there = answer(prod.wp("eval-file -", php(EXPORT, {})))
+    for kind in KINDS:
+        here[kind] = json.loads(to_prod(json.dumps(here[kind], ensure_ascii=False), here["home"], there["home"]))
+    print(f"Прод: {there['home']}")
+    if not names:
+        show_all(here, there)
+        return
+
+    kind, values = choose(names, here)
+    changed = show(kind, values, there)
+    check(kind, changed, here, there)
+    files, missing = pictures(changed)
+    copied = files_to_copy(prod, files)
+    warn([json.dumps(changed, ensure_ascii=False)], changed, missing, here["home"], there["home"])
+    if not changed:
+        print("\nПереносить нечего.")
+        return
+
+    first = next(iter(changed))
+    order = list(here["template"])
+    before = [key for key in order[:order.index(first)] if key in there["template"]] if kind == "template" and first in order else []
+    data = {"kind": kind, "values": {name: json.dumps(value, ensure_ascii=False) for name, value in changed.items()}, "dry": False,
+            "md5": there["md5"]["template" if kind == "template" else "settings"], "after": before[-1] if before else None}
+    answer(prod.wp("eval-file -", php(IMPORT, {**data, "dry": True})))  # Stops if prod lacks a page, term or menu that is named.
+    old = {name: there[kind].get(name) for name in changed}
+    state = json.loads(STATE.read_text()) if STATE.is_file() else {}
+    edited = [name for name in changed if old[name] is not None and state.get(f"{kind}:{name}", digest(old[name])) != digest(old[name])]
+    if edited and not over:
+        fail(f"на проде правили после последнего переноса: {', '.join(edited)}. Эти правки пропадут. Перенести их сюда или заменить намеренно — --over-prod.")
+    command = " ".join(["push-yootheme", *(name if re.fullmatch(r"[\w./-]+", name) else f"'{name}'" for name in names), *(["--over-prod"] if over else [])])
+    if not confirm([changed, old, copied, fingerprints(copied)], code, command):
+        return
+
+    backup = backup_folder()
+    (backup / "yootheme.json").write_text(json.dumps({"kind": kind, "values": old}, ensure_ascii=False, indent=1))
+    keep_replaced(prod, backup, copied)
+    print(f"\nПрежняя версия с прода: {backup.relative_to(ROOT)}/yootheme.json")
+    if copied:
+        prod.rsync(["-lcR"], "./", prod.path(), list(copied))
+    result = answer(prod.wp("eval-file -", php(IMPORT, data)))
+    saved = answer(prod.wp("eval-file -", php(EXPORT, {})))[kind]
+    state.update({f"{kind}:{name}": digest(saved.get(name)) for name in changed})
+    STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n")
+    result == "ok" or print(f"Внимание: {result}")
+    left = [name for name, value in changed.items() if saved.get(name) != value]
+    print("ОСТАЛИСЬ ОТЛИЧИЯ, показать их повторным запуском: " + ", ".join(left) if left else "Перенесено, отличий нет.")
+    prod.clear_page_cache()
+    check_site(there["home"])
+
+
+main()
