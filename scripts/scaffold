@@ -34,7 +34,12 @@ create() {
 		s/site-project/$ENV{SLUG}/g; s/site_project/$ENV{PREFIX}/g; s/SITE_PROJECT/uc $ENV{PREFIX}/ge; s/Site Project/$ENV{NAME}/g' {} +
 	echo "Создано: $2"
 }
-[[ -n "$theme" ]] && create child-theme "$theme"
+if [[ -n "$theme" ]]; then
+	create child-theme "$theme"
+	for image in wp-content/themes/yootheme/screenshot.*; do # Preview in Appearance → Themes, from the parent theme.
+		[[ -f "$image" ]] && cp "$image" "$theme/"
+	done
+fi
 if [[ -n "$plugin" ]]; then
 	create project-plugin "$plugin"
 	mv "$plugin/site-project-core.php" "$plugin/$slug-core.php"
