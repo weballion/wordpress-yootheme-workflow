@@ -42,7 +42,7 @@ echo "# Обзор сайта\n";
 
 survey_title( 'Основа' );
 survey_list( [
-	'WordPress ' . wp_get_wp_version() . ', PHP ' . PHP_VERSION . ', база ' . $wpdb->db_server_info(),
+	'WordPress ' . get_bloginfo( 'version' ) . ', PHP ' . PHP_VERSION . ', база ' . $wpdb->db_server_info(),
 	'Адрес: ' . home_url(),
 	'Язык: ' . get_locale() . ', часовой пояс: ' . wp_timezone_string(),
 	'Индексация: ' . ( get_option( 'blog_public' ) ? 'открыта' : 'закрыта' ),

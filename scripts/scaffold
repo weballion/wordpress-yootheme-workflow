@@ -5,7 +5,7 @@
 # Usage, from the WordPress root: <skill>/scripts/scaffold <slug> "<Project name>" [theme|plugin]
 #   slug: latin letters, digits and hyphens, for example beauty-salon
 set -euo pipefail
-export LC_ALL=en_US.UTF-8
+export LC_ALL=C
 ASSETS=$(cd "$(dirname "$0")/../assets" && pwd)
 slug=${1:-}
 name=${2:-}

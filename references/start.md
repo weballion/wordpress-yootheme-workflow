@@ -54,7 +54,7 @@
 | Выбрано | Команда, через `scripts/wp` |
 |---|---|
 | закрыть от поисковиков | `wp option update blog_public 0`; открытие — задача этапа «Запуск» |
-| постоянные ссылки | `wp option update permalink_structure '/%postname%/'`, затем `wp rewrite flush`; открыть страницу по новому адресу |
+| постоянные ссылки | `wp rewrite structure '/%postname%/'`, затем `wp rewrite flush`; открыть страницу по новому адресу. На Apache `.htaccess` так не создаётся: открыть Настройки → Постоянные ссылки и сохранить |
 | 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw` |
 | название | `wp option update blogname '<название>'` |
 | комментарии | модуль `comments`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |

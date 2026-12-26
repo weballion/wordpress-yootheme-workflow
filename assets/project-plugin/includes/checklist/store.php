@@ -34,6 +34,13 @@ function site_checklist_save( array $tasks ): void {
 }
 
 /**
+ * One line of plain text. Tags stay as typed ("check <title>"): the page escapes them on output.
+ */
+function site_checklist_text( string $text ): string {
+	return trim( preg_replace( '/[\s\p{Cc}]+/u', ' ', wp_check_invalid_utf8( $text ) ) );
+}
+
+/**
  * ID of a task: the same stage and title always give the same ID, so a repeated import makes no duplicates.
  * The letter keeps PHP from turning an all-digit ID into a number.
  */
@@ -45,7 +52,7 @@ function site_checklist_id( string $stage, string $title ): string {
  * Add a task; an existing one keeps its status and only gets a new section or note.
  */
 function site_checklist_add( string $title, string $stage, string $section = '', string $note = '', string $status = 'open' ): string {
-	$title = sanitize_text_field( $title );
+	$title = site_checklist_text( $title );
 	$tasks = site_checklist_tasks();
 	$id    = site_checklist_id( $stage, $title );
 	$old   = $tasks[ $id ] ?? [ 'status' => $status, 'date' => '', 'user' => '', 'section' => '', 'note' => '', 'result' => '' ];
@@ -53,8 +60,8 @@ function site_checklist_add( string $title, string $stage, string $section = '',
 	$tasks[ $id ] = [
 		'title'   => $title,
 		'stage'   => $stage,
-		'section' => sanitize_text_field( $section ) ?: $old['section'],
-		'note'    => sanitize_text_field( $note ) ?: $old['note'],
+		'section' => site_checklist_text( $section ) ?: $old['section'],
+		'note'    => site_checklist_text( $note ) ?: $old['note'],
 	] + $old;
 	site_checklist_save( $tasks );
 	return $id;
@@ -69,7 +76,7 @@ function site_checklist_set_status( string $id, string $status, string $result =
 		return false;
 	}
 	$task   = &$tasks[ $id ];
-	$result = sanitize_text_field( $result );
+	$result = site_checklist_text( $result );
 	$closed = 'open' !== $status && 'advice' !== $status;
 
 	$task['status'] = $status;

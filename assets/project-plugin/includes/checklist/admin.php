@@ -30,7 +30,7 @@ function site_checklist_handle(): void {
 	current_user_can( 'manage_options' ) || wp_die( 'Недостаточно прав.', 403 );
 	check_admin_referer( 'site_checklist' );
 
-	$post = array_map( 'sanitize_text_field', wp_unslash( $_POST ) );
+	$post = array_filter( wp_unslash( $_POST ), 'is_string' );
 	site_checklist_set_status( $post['id'] ?? '', $post['status'] ?? '', $post['result'] ?? '' );
 	wp_safe_redirect( admin_url( 'admin.php?page=site-checklist' ) );
 	exit;

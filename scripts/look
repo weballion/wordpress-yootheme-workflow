@@ -15,8 +15,9 @@ if [[ ! -f wp-load.php ]]; then
 else
 	echo "WordPress: $(sed -nE "s/^\\\$wp_version = '(.*)';/\1/p" wp-includes/version.php)"
 fi
-echo "Git: $([[ -d .git ]] && echo есть || echo нет)"
-[[ -d .git && -n "$(git ls-files .claude)" ]] && echo "- .claude/ лежит в git: предложить убрать, файлы на диске остаются"
+repo=$(git rev-parse --show-toplevel 2>/dev/null)
+echo "Git: ${repo:-нет}$([[ -n "$repo" && "$repo" != "$(pwd -P)" ]] && echo ", выше папки сайта")"
+[[ -n "$repo" && -n "$(git ls-files .claude)" ]] && echo "- .claude/ лежит в git: предложить убрать, файлы на диске остаются"
 
 echo; echo "Документы:"
 for f in CLAUDE.md .claude/CLAUDE.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do

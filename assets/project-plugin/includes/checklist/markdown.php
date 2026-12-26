@@ -59,7 +59,7 @@ function site_checklist_import( string $markdown ): int {
  */
 function site_checklist_fill( string $id, string $field, string $text ): void {
 	$tasks                  = site_checklist_tasks();
-	$tasks[ $id ][ $field ] = $tasks[ $id ][ $field ] ?: sanitize_text_field( $text );
+	$tasks[ $id ][ $field ] = $tasks[ $id ][ $field ] ?: site_checklist_text( $text );
 	site_checklist_save( $tasks );
 }
 
