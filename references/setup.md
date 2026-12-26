@@ -21,6 +21,7 @@
 Создать: `scripts/start-git <slug> <all|own>` — [start.md](start.md), «Git». Свои загрузки добавлять в git, если их немного. Не в git:
 
 ```
+/.claude/
 /wp-config.php
 /wp-content/cache/
 /wp-content/upgrade/
