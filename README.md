@@ -69,7 +69,7 @@ Claude не переходит к следующему этапу и не мен
 - `checklists/` — основа, запуск, обновление, рекомендации.
 - `assets/` — шаблоны документов проекта, заготовки дочерней темы и плагина проекта с чек-листом, форма контактов, письмо администратору хостинга.
 - `scripts/look` — первый осмотр сайта, `scripts/wp` — WP-CLI для сайтов Local.
-- `scripts/scaffold` — создаёт дочернюю тему и плагин проекта; `scripts/activate-child` — включает тему и проверяет сайт; `scripts/start-git` — создаёт git с первым коммитом; `scripts/plugin-needs` — показывает, какой PHP нужен плагинам.
+- `scripts/scaffold` — создаёт дочернюю тему и плагин проекта; `scripts/activate-child` — включает тему и проверяет сайт; `scripts/start-git` — создаёт git с первым коммитом; `scripts/plugin-needs` — показывает, какой PHP нужен плагинам; `scripts/yootheme-settings` — рекомендуемые настройки YOOtheme; `scripts/check-photo` — проверка сжатия на пробном фото.
 - `scripts/site-survey.php` — обзор готового сайта, только чтение.
 - `scripts/check-private` — поиск ключей и данных клиентов перед коммитом.
 

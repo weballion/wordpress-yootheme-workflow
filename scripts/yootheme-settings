@@ -1,0 +1,30 @@
+#!/bin/bash
+# Recommended YOOtheme settings on a local site: shows them, with --apply writes them. Only the keys below change.
+#
+# Usage, from the WordPress root: <skill>/scripts/yootheme-settings [--apply]
+APPLY=${1:-} "$(cd "$(dirname "$0")" && pwd)/wp" eval '
+	$apply  = "--apply" === getenv( "APPLY" );
+	$option = "theme_mods_" . get_stylesheet();
+	$mods   = (array) get_option( $option, [] ); // Not get_theme_mod(): YOOtheme filters it.
+	$config = json_decode( $mods["config"] ?? "" ); // Objects, not arrays: empty ones must stay {}.
+	$config || WP_CLI::error( "Нет настроек YOOtheme: открыть кастомайзер и сохранить один раз." );
+	$apply && "production" === wp_get_environment_type() && WP_CLI::error( "Сайт рабочий (production): менять только в кастомайзере, с согласия." );
+	$wanted = [
+		"webp"                   => [ true, "отдавать WebP" ],
+		"image_quality_png_webp" => [ 85, "качество PNG в WebP; без настройки 100, файлы тяжелее" ],
+		"disable_wpautop"        => [ true, "не добавлять лишние абзацы" ],
+		"disable_emojis"         => [ true, "не грузить скрипт эмодзи" ],
+	];
+	$changed = 0;
+	foreach ( $wanted as $key => [ $value, $why ] ) {
+		$old = $config->$key ?? null;
+		echo "- $key: ", json_encode( $old ), $old == $value ? " — уже так" : " -> " . json_encode( $value ), " ($why)\n";
+		$changed += $old != $value;
+		$config->$key = $value;
+	}
+	if ( $apply && $changed ) {
+		$mods["config"] = wp_json_encode( $config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		update_option( $option, $mods );
+		echo "Записано: $changed\n";
+	}
+'

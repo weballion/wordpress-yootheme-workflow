@@ -1,0 +1,24 @@
+#!/bin/bash
+# Upload a generated 4000x3000 photo to a local site, show what WordPress made of it, delete it with all its files.
+#
+# Usage, from the WordPress root: <skill>/scripts/check-photo
+"$(cd "$(dirname "$0")" && pwd)/wp" eval '
+	"production" === wp_get_environment_type() && WP_CLI::error( "Сайт рабочий (production): проверять на локальном." );
+	foreach ( [ "file", "media", "image" ] as $file ) {
+		require_once ABSPATH . "wp-admin/includes/$file.php";
+	}
+	$path  = wp_tempnam( "photo-check.jpg" );
+	$image = imagecreatetruecolor( 4000, 3000 );
+	for ( $i = 0; $i < 3000; $i++ ) {
+		imagefilledellipse( $image, rand( 0, 4000 ), rand( 0, 3000 ), 200, 200, rand( 0, 0xFFFFFF ) );
+	}
+	imagejpeg( $image, $path, 95 );
+	$before = filesize( $path );
+	$id     = media_handle_sideload( [ "name" => "photo-check.jpg", "tmp_name" => $path ] );
+	is_wp_error( $id ) && WP_CLI::error( $id->get_error_message() );
+	$meta = wp_get_attachment_metadata( $id );
+	printf( "- загружено: 4000x3000, %d КБ\n- сайт использует: %dx%d, %d КБ\n- миниатюры: %s\n", $before / 1024, $meta["width"], $meta["height"], filesize( get_attached_file( $id ) ) / 1024, implode( ", ", array_keys( $meta["sizes"] ) ) ?: "нет" );
+	$dir = dirname( get_attached_file( $id ) );
+	wp_delete_attachment( $id, true );
+	echo "- пробное фото удалено, осталось файлов: ", count( glob( "$dir/photo-check*" ) ), "\n";
+'
