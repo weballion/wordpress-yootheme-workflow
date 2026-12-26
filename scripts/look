@@ -33,13 +33,14 @@ if [[ -f wp-load.php ]]; then
 	echo; echo "Темы:"
 	for css in wp-content/themes/*/style.css; do
 		parent=$(sed -nE 's/^[ *]*Template: *//p' "$css" | head -n 1)
-		echo "- $(basename "$(dirname "$css")") $(version "$css")${parent:+, дочерняя от $parent}"
+		core=$(sed -nE 's/^[ *]*Author: *//p' "$css" | head -n 1 | grep -i "^the WordPress team")
+		echo "- $(basename "$(dirname "$css")") $(version "$css")${parent:+, дочерняя от $parent}${core:+, стандартная WordPress}"
 	done
 	echo; echo "Сайт:"
 	if error=$("$WP" core version 2>&1 >/dev/null); then
 		"$WP" eval '
 			$n = fn( $t ) => (int) ( wp_count_posts( $t )->publish ?? 0 );
-			printf( "- адрес: %s, название: %s\n- активная тема: %s\n- индексация: %s, постоянные ссылки: %s\n", home_url(), get_bloginfo( "name" ), get_stylesheet(), get_option( "blog_public" ) ? "открыта" : "закрыта", get_option( "permalink_structure" ) ?: "выключены" );
+			printf( "- адрес: %s, название: %s\n- активная тема: %s\n- индексация: %s, постоянные ссылки: %s\n", home_url(), get_bloginfo( "name" ), get_stylesheet() . ", новейшая стандартная: " . ( ( $d = WP_Theme::get_core_default_theme() ) ? $d->get_stylesheet() : "нет" ), get_option( "blog_public" ) ? "открыта" : "закрыта", get_option( "permalink_structure" ) ?: "выключены" );
 			printf( "- страниц: %d, записей: %d, товаров: %d\n- активные плагины: %s\n", $n( "page" ), $n( "post" ), $n( "product" ), implode( ", ", array_map( "dirname", (array) get_option( "active_plugins" ) ) ) ?: "нет" );
 		' || true
 	else
