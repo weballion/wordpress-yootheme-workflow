@@ -1,6 +1,6 @@
 <?php
 /**
- * WP-CLI: wp site-checklist list|add|status|journal|import|export.
+ * WP-CLI: wp site-checklist list|add|status|import|export.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -73,22 +73,7 @@ class Site_Checklist_Command {
 	}
 
 	/**
-	 * Показать журнал или добавить запись.
-	 *
-	 * [<text>]
-	 * : Что решили и почему. Без текста — показать журнал.
-	 */
-	public function journal( $args ) {
-		if ( $args ) {
-			site_checklist_log( $args[0] );
-			WP_CLI::success( 'записано' );
-			return;
-		}
-		WP_CLI\Utils\format_items( 'table', site_checklist_journal(), [ 'date', 'text', 'user' ] );
-	}
-
-	/**
-	 * Загрузить задачи и журнал из Markdown.
+	 * Загрузить задачи из Markdown.
 	 *
 	 * <file>
 	 * : Путь к файлу или - для stdin.
@@ -96,12 +81,12 @@ class Site_Checklist_Command {
 	public function import( $args ) {
 		$text  = file_get_contents( '-' === $args[0] ? 'php://stdin' : $args[0] );
 		$count = site_checklist_import( (string) $text );
-		$count || WP_CLI::error( 'записей не найдено: нужны разделы «## До запуска», «## После запуска» или «## Журнал»' );
+		$count || WP_CLI::error( 'записей не найдено: нужны разделы «## До запуска» или «## После запуска»' );
 		WP_CLI::success( "записей в файле: $count, задач на сайте: " . count( site_checklist_tasks() ) );
 	}
 
 	/**
-	 * Вывести задачи и журнал в Markdown.
+	 * Вывести задачи в Markdown.
 	 */
 	public function export() {
 		WP_CLI::log( site_checklist_export() );

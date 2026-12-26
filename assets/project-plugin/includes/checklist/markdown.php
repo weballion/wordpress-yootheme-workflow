@@ -4,7 +4,7 @@
  *
  * "## До запуска" and "## После запуска" are stages, "### …" sections. Marks: "[ ]" to do, "[~]" waiting,
  * "[x]" done, "[-]" not needed, "[?]" recommendation. An indented line is the note of the task above,
- * "  Итог: …" its result. "## Журнал" holds entries "- 2026-01-31: text".
+ * "  Итог: …" its result.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -12,26 +12,21 @@ defined( 'ABSPATH' ) || exit;
 const SITE_CHECKLIST_MARKS = [ 'open' => ' ', 'waiting' => '~', 'done' => 'x', 'skipped' => '-', 'advice' => '?' ];
 
 /**
- * Import tasks and journal; tasks the site already has keep their status, note and result.
+ * Import tasks; tasks the site already has keep their status, note and result.
  */
 function site_checklist_import( string $markdown ): int {
 	$stage   = '';
 	$section = '';
 	$id      = '';
 	$count   = 0;
-	$journal = false;
 	foreach ( preg_split( '/\R/u', $markdown ) as $line ) {
 		if ( preg_match( '/^## (.+)$/u', $line, $m ) ) {
 			$stage   = (string) array_search( trim( $m[1] ), SITE_CHECKLIST_STAGES, true );
-			$journal = 'Журнал' === trim( $m[1] );
 			$section = '';
 			$id      = '';
 		} elseif ( preg_match( '/^### (.+)$/u', $line, $m ) ) {
 			$section = trim( $m[1] );
 			$id      = '';
-		} elseif ( $journal && preg_match( '/^- (\d{4}-\d\d-\d\d): (.+)$/u', $line, $m ) ) {
-			site_checklist_log( $m[2], $m[1] );
-			++$count;
 		} elseif ( $stage && preg_match( '/^- \[([ xX~?-])\] (.+)$/u', $line, $m ) ) {
 			$status = array_search( strtolower( $m[1] ), SITE_CHECKLIST_MARKS, true );
 			$id     = site_checklist_add( $m[2], $stage, $section, '', $status );
@@ -53,7 +48,7 @@ function site_checklist_fill( string $id, string $field, string $text ): void {
 }
 
 /**
- * Tasks and journal as Markdown.
+ * Tasks as Markdown.
  */
 function site_checklist_export(): string {
 	$out = "# Чек-лист работ\n";
@@ -67,10 +62,6 @@ function site_checklist_export(): string {
 				$out .= $task['result'] ? "  Итог: {$task['result']}\n" : '';
 			}
 		}
-	}
-	$out .= "\n## Журнал\n\n";
-	foreach ( site_checklist_journal() as $entry ) {
-		$out .= "- {$entry['date']}: {$entry['text']}\n";
 	}
 	return $out;
 }

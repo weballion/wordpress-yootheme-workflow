@@ -15,7 +15,7 @@ const SITE_PROJECT_DIR = __DIR__;
  * Modules: file in includes/ => name and what it does, shown on the project page in the admin.
  */
 const SITE_PROJECT_MODULES = [
-	'checklist/checklist' => [ 'Чек-лист', 'Работы до и после запуска, рекомендации и журнал решений.' ],
+	'checklist/checklist' => [ 'Чек-лист', 'Работы до и после запуска, рекомендации.' ],
 	'acf'                 => [ 'Поля ACF', 'Группы полей хранятся файлами в acf-json/. На проде меню ACF скрыто.' ],
 	'images'              => [ 'Фото', 'Большие фото уменьшаются до 1600 px, лишние размеры не создаются.' ],
 ];

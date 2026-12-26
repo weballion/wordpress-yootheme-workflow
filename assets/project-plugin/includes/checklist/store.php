@@ -1,16 +1,14 @@
 <?php
 /**
- * Tasks and journal of the site, kept in two options.
+ * Tasks of the site, kept in one option.
  *
  * Task: title, section, stage (before|after launch), status, date, user,
  * note (why, what it gives), result (what was done, how it was checked, what improved).
- * Journal entry: date, user, text.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 const SITE_CHECKLIST_OPTION   = 'site_checklist';
-const SITE_JOURNAL_OPTION     = 'site_checklist_journal';
 const SITE_CHECKLIST_STAGES   = [ 'before' => 'До запуска', 'after' => 'После запуска' ];
 const SITE_CHECKLIST_STATUSES = [
 	'open'    => 'Нужно сделать',
@@ -62,7 +60,7 @@ function site_checklist_add( string $title, string $stage, string $section = '',
 }
 
 /**
- * Set the status and result of a task and record it in the journal; false if there is no such task.
+ * Set the status and result of a task; false if there is no such task.
  */
 function site_checklist_set_status( string $id, string $status, string $result = '' ): bool {
 	$tasks = site_checklist_tasks();
@@ -78,7 +76,6 @@ function site_checklist_set_status( string $id, string $status, string $result =
 	$task['user']   = $closed ? wp_get_current_user()->display_name : '';
 	$task['result'] = $result ?: $task['result'];
 	site_checklist_save( $tasks );
-	site_checklist_log( SITE_CHECKLIST_STATUSES[ $status ] . ": {$task['title']}" . ( $result ? " — $result" : '' ) );
 	return true;
 }
 
@@ -104,27 +101,4 @@ function site_checklist_sections( string $stage, ?bool $advice = null ): array {
  */
 function site_checklist_open( string $stage ): int {
 	return count( array_filter( site_checklist_tasks(), fn( $t ) => $stage === $t['stage'] && in_array( $t['status'], [ 'open', 'waiting' ], true ) ) );
-}
-
-/**
- * Journal entries, oldest first.
- */
-function site_checklist_journal(): array {
-	return (array) get_option( SITE_JOURNAL_OPTION, [] );
-}
-
-/**
- * Add a journal entry; the same text on the same date is not repeated.
- */
-function site_checklist_log( string $text, string $date = '' ): void {
-	$entry   = [ 'date' => $date ?: wp_date( 'Y-m-d' ), 'text' => sanitize_text_field( $text ), 'user' => wp_get_current_user()->display_name ];
-	$journal = site_checklist_journal();
-	foreach ( $journal as $old ) {
-		if ( $old['date'] === $entry['date'] && $old['text'] === $entry['text'] ) {
-			return;
-		}
-	}
-	$journal[] = $entry;
-	usort( $journal, fn( $a, $b ) => $a['date'] <=> $b['date'] );
-	update_option( SITE_JOURNAL_OPTION, $journal, false );
 }
