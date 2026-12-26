@@ -2,7 +2,7 @@
 # Create a local git repository of the site with the first commit. Nothing is sent anywhere.
 #
 # Usage, from the WordPress root: <skill>/scripts/start-git <slug> <all|own>
-#   all: the whole code without uploads and secrets; own: the child theme, the project plugin and .claude only
+#   all: the whole code without uploads and secrets; own: the child theme, the project plugin only; .claude/ never gets into git
 set -euo pipefail
 ASSETS=$(cd "$(dirname "$0")/../assets" && pwd)
 slug=${1:-}

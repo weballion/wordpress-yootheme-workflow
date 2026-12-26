@@ -1,8 +1,6 @@
-# Only the code of the project: the child theme, the project plugin, the documents
+# Only the code of the project: the child theme, the project plugin
 /*
 !/.gitignore
-!/.claude/
-/.claude/settings.local.json
 !/wp-content/
 /wp-content/*
 !/wp-content/themes/

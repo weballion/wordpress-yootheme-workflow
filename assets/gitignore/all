@@ -2,7 +2,9 @@
 /wp-config.php
 /local-xdebuginfo.php
 .env
-/.claude/settings.local.json
+
+# Documents and settings of Claude stay on this computer
+/.claude/
 
 # Media, cache, temporary files; every server has its own cache drop-ins
 /wp-content/uploads/

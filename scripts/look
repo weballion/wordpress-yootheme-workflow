@@ -16,6 +16,7 @@ else
 	echo "WordPress: $(sed -nE "s/^\\\$wp_version = '(.*)';/\1/p" wp-includes/version.php)"
 fi
 echo "Git: $([[ -d .git ]] && echo есть || echo нет)"
+[[ -d .git && -n "$(git ls-files .claude)" ]] && echo "- .claude/ лежит в git: предложить убрать, файлы на диске остаются"
 
 echo; echo "Документы:"
 for f in CLAUDE.md .claude/CLAUDE.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do
