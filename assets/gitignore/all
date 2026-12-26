@@ -1,0 +1,21 @@
+# Secrets and environment
+/wp-config.php
+/local-xdebuginfo.php
+.env
+/.claude/settings.local.json
+
+# Media, cache, temporary files; every server has its own cache drop-ins
+/wp-content/uploads/
+/wp-content/cache/
+/wp-content/advanced-cache.php
+/wp-content/object-cache.php
+/wp-content/settings/
+/wp-content/upgrade/
+/wp-content/upgrade-temp-backup/
+/wp-content/database/
+
+# Logs, dumps, system files
+*.log
+*.sql
+*.sql.gz
+.DS_Store

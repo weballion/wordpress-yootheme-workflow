@@ -1,0 +1,27 @@
+#!/bin/bash
+# Create a local git repository of the site with the first commit. Nothing is sent anywhere.
+#
+# Usage, from the WordPress root: <skill>/scripts/start-git <slug> <all|own>
+#   all: the whole code without uploads and secrets; own: the child theme, the project plugin and .claude only
+set -euo pipefail
+ASSETS=$(cd "$(dirname "$0")/../assets" && pwd)
+slug=${1:-}
+scope=${2:-}
+
+fail() { echo "$1" >&2; exit 1; }
+[[ "$slug" =~ ^[a-z][a-z0-9-]*$ && "$scope" =~ ^(all|own)$ ]] || fail 'Нужно: start-git <slug> <all|own>'
+[[ -f wp-load.php ]] || fail "Запускать из корня WordPress."
+git rev-parse --git-dir >/dev/null 2>&1 && fail "Git уже есть: $(git rev-parse --show-toplevel)"
+[[ -e .gitignore ]] && fail "Уже есть .gitignore: проверить его и создать git вручную."
+[[ -n "$(git config user.name)" && -n "$(git config user.email)" ]] || fail "В git не заданы имя и почта автора: их вводит пользователь."
+
+sed "s/site-project/$slug/g" "$ASSETS/gitignore/$scope" >.gitignore
+git init -q -b main
+git add -A
+secrets=$(git ls-files | grep -E '(^|/)(wp-config\.php|\.env|settings\.local\.json)$|\.sql(\.gz)?$|\.(pem|key)$' | grep -vE 'ca-?(cert|bundle)[^/]*\.pem$' || true)
+if [[ -n "$secrets" ]]; then
+	rm -rf .git .gitignore # Both were created above by this run.
+	fail "Git не создан. Похоже на секреты или дампы, убрать их и повторить: $secrets"
+fi
+git commit -q -m "Initial state of the site"
+echo "Git создан: файлов $(git ls-files | wc -l | tr -d ' '), размер $(du -sh .git | cut -f1), коммит $(git log -1 --format=%h)"
