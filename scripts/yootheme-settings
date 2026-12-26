@@ -1,28 +1,34 @@
 #!/bin/bash
-# Recommended YOOtheme settings on a local site: shows them, with --apply writes them. Only the keys below change.
+# Recommended YOOtheme settings on a local site: shows them, with --apply writes the named ones. Nothing else changes.
 #
-# Usage, from the WordPress root: <skill>/scripts/yootheme-settings [--apply]
-APPLY=${1:-} "$(cd "$(dirname "$0")" && pwd)/wp" eval '
-	$apply  = "--apply" === getenv( "APPLY" );
+# Usage, from the WordPress root: <skill>/scripts/yootheme-settings [--apply <webp|wpautop|emojis> ...]
+[[ $# -eq 0 || ( "$1" == --apply && $# -gt 1 ) ]] || { echo "Нужно: yootheme-settings [--apply <webp|wpautop|emojis> ...]" >&2; exit 1; }
+APPLY="${*:2}" "$(cd "$(dirname "$0")" && pwd)/wp" eval '
+	$apply  = array_filter( explode( " ", getenv( "APPLY" ) ) );
 	$option = "theme_mods_" . get_stylesheet();
 	$mods   = (array) get_option( $option, [] ); // Not get_theme_mod(): YOOtheme filters it.
 	$config = json_decode( $mods["config"] ?? "" ); // Objects, not arrays: empty ones must stay {}.
 	$config || WP_CLI::error( "Нет настроек YOOtheme: открыть кастомайзер и сохранить один раз." );
 	$apply && "production" === wp_get_environment_type() && WP_CLI::error( "Сайт рабочий (production): менять только в кастомайзере, с согласия." );
 	$wanted = [
-		"webp"                   => [ true, "отдавать WebP" ],
-		"image_quality_png_webp" => [ 85, "качество PNG в WebP; без настройки 100, файлы тяжелее" ],
-		"disable_wpautop"        => [ true, "не добавлять лишние абзацы" ],
-		"disable_emojis"         => [ true, "не грузить скрипт эмодзи" ],
+		"webp"    => [ "webp" => true, "image_quality_png_webp" => 85 ],
+		"wpautop" => [ "disable_wpautop" => true ],
+		"emojis"  => [ "disable_emojis" => true ],
 	];
+	array_diff( $apply, array_keys( $wanted ) ) && WP_CLI::error( "Можно: " . implode( ", ", array_keys( $wanted ) ) );
 	$changed = 0;
-	foreach ( $wanted as $key => [ $value, $why ] ) {
-		$old = $config->$key ?? null;
-		echo "- $key: ", json_encode( $old ), $old == $value ? " — уже так" : " -> " . json_encode( $value ), " ($why)\n";
-		$changed += $old != $value;
-		$config->$key = $value;
+	foreach ( $wanted as $name => $keys ) {
+		foreach ( $keys as $key => $value ) {
+			$old   = $config->$key ?? null;
+			$write = $old != $value && in_array( $name, $apply, true );
+			echo "- $name, $key: ", json_encode( $old ), $old == $value ? " — уже так" : ( $write ? " -> " : ", рекомендуется " ) . json_encode( $value ), "\n";
+			if ( $write ) {
+				$config->$key = $value;
+				++$changed;
+			}
+		}
 	}
-	if ( $apply && $changed ) {
+	if ( $changed ) {
 		$mods["config"] = wp_json_encode( $config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		update_option( $option, $mods );
 		echo "Записано: $changed\n";
