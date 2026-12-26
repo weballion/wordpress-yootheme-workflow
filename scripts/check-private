@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Find secrets, server addresses and client data in the files staged for commit.
+
+Usage: scripts/check-private [--all]
+  --all: check every tracked file instead of the staged ones.
+
+Client words are listed one per line in a file outside this repository:
+  git config private.words /path/to/words.txt
+"""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+PATTERNS = {
+    "IP address": r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}\b",
+    "email": r"[\w.+-]+@(?!example\.(?:com|org)\b)[\w-]+\.[a-z]{2,}\b",
+    "home or server path": r"/(?:Users|home|var/www)/[\w.-]+",
+    "URL": r"https?://(?!(?:[\w-]+\.)*(?:example\.com|wordpress\.org|yootheme\.com|woocommerce\.com|wp-cli\.org|claude\.com)\b)[\w.-]+",
+    "Airtable ID": r"\b(?:app|tbl|fld|rec|wfl|viw)(?=\w*\d)(?=\w*[A-Z])\w{14}\b",
+    "token": r"\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|pat\w{14}\.\w{20,}|\d{8,10}:[\w-]{35})",
+    "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "assigned secret": r"(?i)(?:password|passwd|secret|token|api_?key)['\"]?\s*(?:=>|[:=,])\s*['\"][^'\"<\s]{8,}['\"]",
+}
+
+
+def git(*args):
+    """Output of a git command."""
+    return subprocess.run(["git", *args], capture_output=True, text=True, errors="replace").stdout
+
+
+def client_words():
+    """Words from the private list; stop if the list is not set up."""
+    path = git("config", "private.words").strip()
+    if not path or not Path(path).is_file():
+        sys.exit("check-private: set the word list first: git config private.words <file>")
+    words = [w.strip() for w in Path(path).read_text().splitlines() if w.strip()]
+    if not words:
+        sys.exit("check-private: the word list is empty")
+    return "(?i)" + "|".join(map(re.escape, words))
+
+
+def main():
+    """Print every match and exit with 1 if there is any."""
+    patterns = {**PATTERNS, "client word": client_words()}
+    listing = ["ls-files", "-z"] if "--all" in sys.argv else ["diff", "--cached", "--name-only", "--diff-filter=d", "-z"]
+    files = [f for f in git(*listing).split("\0") if f]
+    found = 0
+    for file in files:
+        lines = [(0, file), *enumerate(git("show", f":{file}").splitlines(), 1)]
+        for number, line in lines:
+            for name, pattern in patterns.items():
+                if re.search(pattern, line):
+                    print(f"{file}:{number}: {name}")
+                    found += 1
+    print(f"check-private: {len(files)} files, {found} problems")
+    sys.exit(1 if found else 0)
+
+
+main()
