@@ -1,0 +1,47 @@
+#!/bin/bash
+# First look at a site, read-only: what is in the folder, which documents exist, versions of our rules and plugin.
+# Missing things are normal here: they are reported, not treated as errors.
+#
+# Usage, from the WordPress root: <skill>/scripts/look
+SKILL=$(cd "$(dirname "$0")/.." && pwd)
+WP="$SKILL/scripts/wp"
+
+rules() { [[ -f "$1" ]] && sed -nE 's/.*yootheme-workflow rules ([0-9]+).*/\1/p' "$1" | head -n 1; }
+version() { [[ -f "$1" ]] && sed -nE 's/^[ *]*Version: *//p' "$1" | head -n 1; }
+
+echo "Папка: $PWD"
+if [[ ! -f wp-load.php ]]; then
+	echo "WordPress: здесь нет"
+else
+	echo "WordPress: $(sed -nE "s/^\\\$wp_version = '(.*)';/\1/p" wp-includes/version.php)"
+fi
+echo "Git: $([[ -d .git ]] && echo есть || echo нет)"
+
+echo; echo "Документы:"
+for f in CLAUDE.md .claude/CLAUDE.md .claude/brief.md .claude/TZ.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do
+	echo "- $f: $([[ -f "$f" ]] && echo "есть, строк $(wc -l <"$f" | tr -d ' ')" || echo нет)"
+done
+own=$(rules .claude/CLAUDE.md)
+echo "- наши правила: ${own:-нет}, в скиле: $(rules "$SKILL/assets/CLAUDE.md")"
+
+plugin=wp-content/plugins/site-checklist/site-checklist.php
+echo "- плагин site-checklist: $([[ -f $plugin ]] && version $plugin || echo нет), в скиле: $(version "$SKILL/assets/site-checklist/site-checklist.php")"
+
+if [[ -f wp-load.php ]]; then
+	echo; echo "Темы:"
+	for css in wp-content/themes/*/style.css; do
+		parent=$(sed -nE 's/^[ *]*Template: *//p' "$css" | head -n 1)
+		echo "- $(basename "$(dirname "$css")") $(version "$css")${parent:+, дочерняя от $parent}"
+	done
+	echo; echo "Сайт:"
+	if error=$("$WP" core version 2>&1 >/dev/null); then
+		"$WP" eval '
+			$n = fn( $t ) => (int) ( wp_count_posts( $t )->publish ?? 0 );
+			printf( "- адрес: %s, название: %s\n- активная тема: %s\n- индексация: %s, постоянные ссылки: %s\n", home_url(), get_bloginfo( "name" ), get_stylesheet(), get_option( "blog_public" ) ? "открыта" : "закрыта", get_option( "permalink_structure" ) ?: "выключены" );
+			printf( "- страниц: %d, записей: %d, товаров: %d\n- активные плагины: %s\n", $n( "page" ), $n( "post" ), $n( "product" ), implode( ", ", array_map( "dirname", (array) get_option( "active_plugins" ) ) ) ?: "нет" );
+		' || true
+	else
+		echo "- WP-CLI не работает: $error"
+	fi
+fi
+exit 0

@@ -1,0 +1,43 @@
+#!/bin/bash
+# WP-CLI for the current site. A site of Local (macOS) runs with its own PHP and database, found by the folder;
+# any other site uses "wp" from PATH.
+#
+# Usage, from any folder of the site: <skill>/scripts/wp <command>
+LOCAL="$HOME/Library/Application Support/Local"
+CLI="/Applications/Local.app/Contents/Resources/extraResources/bin/wp-cli"
+
+# Value of a site from Local's list: local_get <site id> <key path>.
+local_get() {
+	plutil -extract "$1.$2" raw -o - "$LOCAL/sites.json" 2>/dev/null
+}
+
+# Program of a Local service: service_bin <service> <version> <program>.
+service_bin() {
+	ls -d "$LOCAL/lightning-services/$1-$2"*/bin/{darwin-$(uname -m),darwin*}/bin/"$3" 2>/dev/null | tail -n 1
+}
+
+for run in "$LOCAL"/run/*/; do
+	id=$(basename "$run")
+	path=$(local_get "$id" path)
+	path="${path/#\~/$HOME}"
+	[[ -n "$path" && "$PWD/" == "$path/"* ]] || continue
+
+	if [[ ! -S "$run/mysql/mysqld.sock" ]]; then
+		echo "Сайт «$(local_get "$id" name)» не запущен: включите его в Local." >&2
+		exit 1
+	fi
+	php=$(service_bin php "$(local_get "$id" services.php.version)" php)
+	mysql=$(service_bin mysql "$(local_get "$id" services.mysql.version)" mysql)
+	[[ -n "$mysql" ]] || mysql=$(service_bin mariadb "$(local_get "$id" services.mariadb.version)" mysql)
+
+	export PATH="$(dirname "$php"):$(dirname "$mysql"):$PATH"
+	export PHPRC="$run/conf/php" MYSQL_HOME="$run/conf/mysql" MYSQL_UNIX_PORT="$run/mysql/mysqld.sock"
+	export WP_CLI_CONFIG_PATH="$CLI/config.yaml" WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1
+	exec "$php" -d memory_limit=512M -d display_errors=0 "$CLI/wp-cli.phar" "$@"
+done
+
+if command -v wp >/dev/null; then
+	exec wp "$@"
+fi
+echo "WP-CLI не найден: это не сайт Local, и команды wp нет в PATH." >&2
+exit 1

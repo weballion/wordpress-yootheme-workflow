@@ -79,6 +79,8 @@
 
 | Задача | Команда |
 |---|---|
+| WP-CLI, из папки сайта | `~/.claude/skills/wordpress-yootheme-workflow/scripts/wp <команда>` |
+| Что есть и чего нет | `~/.claude/skills/wordpress-yootheme-workflow/scripts/look` |
 
 ## Особенности
 

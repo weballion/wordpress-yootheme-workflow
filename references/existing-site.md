@@ -18,10 +18,10 @@
 2. Запустить обзор, он только читает:
 
 ```
-wp eval-file ~/.claude/skills/wordpress-yootheme-workflow/scripts/site-survey.php
+~/.claude/skills/wordpress-yootheme-workflow/scripts/wp eval-file ~/.claude/skills/wordpress-yootheme-workflow/scripts/site-survey.php
 ```
 
-Нет WP-CLI — собрать то же из файлов и админки и отметить, чего не удалось узнать.
+WP-CLI не найден — собрать то же из файлов и админки и отметить, чего не удалось узнать.
 
 3. Код: дочерняя тема, свои плагины, `mu-plugins`, правки в родительской теме и чужих плагинах. Для каждого своего файла — что он делает, одной строкой.
 4. Сайт глазами гостя: главная, список, отдельная запись, формы, меню, телефон.
