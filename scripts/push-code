@@ -1,0 +1,113 @@
+#!/usr/bin/env -S uv run --no-project python -IB
+"""Push folders of themes and plugins from the local site to prod. Without --apply only shows what would change.
+
+Usage, from the WordPress root: <skill>/scripts/push-code <theme or plugin folder> ... [--over-prod] [--apply <code>]
+  <code>       printed with the differences; stops working when anything changes on either site
+  --over-prod  allow replacing a newer version on prod
+
+Files missing here are deleted on prod, only inside the named folders. The replaced files are kept in .claude/backups/.
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from transfer import ROOT, arguments, backup_folder, check_site, config, confirm, digest, fail, run  # noqa: E402
+
+EXCLUDE = [f"--exclude={name}" for name in (".git", ".DS_Store", "node_modules", "*.log")]
+# Files that YOOtheme makes on the server itself.
+YOOTHEME = [f"--filter=P {name}" for name in ("/fonts/**", "/cache/**", "/css/theme.[0-9]*")]
+VERSION = "grep -hE '^[ *]*Version:' {0}/style.css $(grep -lE '^[ *]*Plugin Name:' {0}/*.php 2>/dev/null) 2>/dev/null | head -n 1"
+
+
+def folder(name):
+    """wp-content path of a theme or plugin given by name or path."""
+    name = name.rstrip("/").removeprefix("wp-content/")
+    found = [p for p in ([name] if "/" in name else [f"themes/{name}", f"plugins/{name}"]) if (ROOT / "wp-content" / p).is_dir()]
+    if len(found) != 1 or not re.fullmatch(r"(themes|plugins)/[A-Za-z0-9][\w.-]*", found[0]):
+        fail(f"нет такой темы или плагина: {name}")
+    return f"wp-content/{found[0]}"
+
+
+def version(text):
+    """Version header as text and as comparable numbers."""
+    value = text.partition(":")[2].strip()
+    return value, [int(n) for n in re.findall(r"\d+", value)]
+
+
+def differences(prod, path, extra=()):
+    """rsync of one folder as {file: "+" new, "~" changed, "-" deleted}; a dry run unless `extra` says otherwise."""
+    options = ["-rlc", "--delete", *EXCLUDE, *(YOOTHEME if path.endswith("/themes/yootheme") else []), *extra]
+    changes = {}
+    for line in prod.rsync(options, f"./{path}/", prod.path(f"{path}/")):
+        flags, _, name = line.partition(" ")
+        if flags.startswith("*deleting"):
+            changes[name.strip()] = "-"
+        elif flags[:2] in ("<f", "<L", "cL"):
+            changes[name.strip()] = "+" if "+++" in flags else "~"
+    return changes
+
+
+def show(path, changes):
+    """Print the changes of one folder, the first 40."""
+    count = {sign: list(changes.values()).count(sign) for sign in "+~-"}
+    print(f"  новых {count['+']}, изменённых {count['~']}, удаляемых {count['-']}")
+    for name, sign in list(changes.items())[:40]:
+        print(f"  {sign} {name}")
+    if len(changes) > 40:
+        print(f"  … и ещё {len(changes) - 40}")
+
+
+def main():
+    names, code, over = arguments(__doc__)
+    if not names:
+        sys.exit(__doc__)
+    prod = config()
+    paths = list(dict.fromkeys(folder(n) for n in names))
+    home = prod.wp("option get home").strip()
+    plan, older = {}, []
+    print(f"Прод: {home}")
+    for path in paths:
+        here, here_numbers = version(run(["sh", "-c", VERSION.format(path)]))
+        there, there_numbers = version(prod.shell(f"{VERSION.format(path)}; true"))
+        on_prod = prod.shell(f"test -d {path} && echo yes || echo no").strip() == "yes"
+        print(f"\n{path}: на проде {(there or 'без версии') if on_prod else 'нет'}, здесь {here or 'без версии'}")
+        if there_numbers > here_numbers:
+            older.append(path)
+        plan[path] = differences(prod, path, ["-n"])
+        show(path, plan[path])
+        dirty = run(["git", "status", "--short", "--", path]) if (ROOT / ".git").exists() else ""
+        if dirty:
+            print(f"  Не сохранено в git: {len(dirty.splitlines())}. Уйдёт и это.")
+        if not on_prod:
+            print("  Новая папка: после переноса включить тему или плагин отдельно.")
+
+    if not any(plan.values()):
+        print("\nПереносить нечего.")
+        return
+    if older and not over:
+        fail(f"на проде версия новее: {', '.join(older)}. Сначала забрать её с прода; вернуть старую намеренно — --over-prod.")
+    # Contents, not only names: the same file edited once more needs a new look.
+    sums = {p: digest([(f, (ROOT / p / f).read_bytes().hex() if (ROOT / p / f).is_file() else "") for f in c]) for p, c in plan.items()}
+    lost = {p: [f for f, sign in c.items() if sign != "+" and not f.endswith("/")] for p, c in plan.items()}
+    prod_sums = {p: prod.shell(f"cd {p} && while IFS= read -r f; do cksum \"$f\"; done", "\n".join(f) + "\n") for p, f in lost.items() if f}
+    command = " ".join(["push-code", *names, *(["--over-prod"] if over else [])])
+    if not confirm([plan, sums, prod_sums], code, command):
+        return
+
+    if any(lost.values()):
+        backup = backup_folder()
+        for path, files in lost.items():
+            if files:
+                (backup / path).mkdir(parents=True)
+                prod.rsync(["-l"], prod.path(f"{path}/"), f"{backup.relative_to(ROOT)}/{path}/", files)
+        print(f"\nПрежние файлы прода: {backup.relative_to(ROOT)}")
+    for path in paths:
+        differences(prod, path)
+    left = [path for path in paths if differences(prod, path, ["-n"])]
+    print("ОСТАЛИСЬ ОТЛИЧИЯ: " + ", ".join(left) if left else "Перенесено, отличий нет.")
+    prod.clear_page_cache()
+    check_site(home)
+
+
+main()

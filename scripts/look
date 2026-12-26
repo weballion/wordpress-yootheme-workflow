@@ -26,6 +26,7 @@ for f in .claude/brief.md .claude/TZ.md; do
 done
 quiz=$(cat .claude/CLAUDE.md CLAUDE.md 2>/dev/null | sed -nE 's/^- Опрос: *//p' | head -n 1)
 echo "- опрос: ${quiz:-отметки нет}"
+echo "- перенос на прод: $([[ -f .claude/transfer.conf ]] && echo настроен || echo "не настроен")"
 own=$(rules .claude/CLAUDE.md)
 echo "- наши правила: ${own:-нет}, в скиле: $(rules "$SKILL/assets/CLAUDE.md")"
 

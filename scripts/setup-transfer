@@ -1,0 +1,41 @@
+#!/usr/bin/env -S uv run --no-project python -IB
+"""Set up the transfer to prod for this site: checks the connection, read-only, and writes .claude/transfer.conf.
+
+Usage, from the WordPress root: <skill>/scripts/setup-transfer <Host from ~/.ssh/config> <site folder on the server> [<WP-CLI command there>]
+"""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from transfer import CONFIG, ROOT, Prod, fail, local_wp  # noqa: E402
+
+INFO = 'echo json_encode( [ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ] );'
+
+
+def main():
+    if len(sys.argv) not in (3, 4):
+        sys.exit(__doc__)
+    if not (ROOT / "wp-load.php").is_file():
+        fail("запускать из корня WordPress")
+    shutil.which("rsync") or fail("нет программы rsync на этом компьютере")
+    wp = sys.argv[3] if len(sys.argv) == 4 else "wp"
+    prod = Prod(sys.argv[1], sys.argv[2], wp)
+
+    prod.shell("test -f wp-load.php && command -v rsync")
+    there = json.loads(prod.wp(f"eval '{INFO}'"))
+    here = json.loads(local_wp(["eval", INFO]))
+    if there["home"] == here["home"]:
+        fail(f"у обоих сайтов один адрес {here['home']}: это не прод")
+
+    clear = f"{wp} cache-enabler clear" if there["cache"] else ""
+    CONFIG.parent.mkdir(exist_ok=True)
+    CONFIG.write_text(f"# Transfer to prod: scripts push-code and push-page. No keys or passwords here.\nssh={prod.ssh}\nroot={prod.root}\nwp={wp}\nclear_cache={clear}\n")
+    print(f"Прод: {there['home']}, WordPress {there['wp']}, PHP {there['php']}")
+    print(f"Локально: {here['home']}, WordPress {here['wp']}, PHP {here['php']}")
+    print("Сброс кэша страниц:", clear or "команды нет; есть кэш — вписать её в clear_cache")
+    print(f"Записано: {CONFIG.relative_to(ROOT)}. На сервере ничего не изменено.")
+
+
+main()
