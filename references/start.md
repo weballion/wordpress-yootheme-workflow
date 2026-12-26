@@ -55,7 +55,7 @@
 |---|---|
 | закрыть от поисковиков | `wp option update blog_public 0`; открытие — задача этапа «Запуск» |
 | постоянные ссылки | `wp rewrite structure '/%postname%/'`, затем `wp rewrite flush`; открыть страницу по новому адресу. На Apache `.htaccess` так не создаётся: открыть Настройки → Постоянные ссылки и сохранить |
-| 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw` |
+| 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw`. Проверить: `wp eval 'echo json_encode( WP_POST_REVISIONS );'` — `true` значит «без ограничения». Не `wp config get`: пока константы нет в файле, он завершается ошибкой |
 | название | `wp option update blogname '<название>'` |
 | комментарии | модуль `comments`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |
 | дефолтные темы | `wp theme delete <имя> …`, только названные в карточке; вернуть — `wp theme install <имя>` |
