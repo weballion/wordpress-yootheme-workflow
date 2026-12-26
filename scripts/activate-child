@@ -1,0 +1,31 @@
+#!/bin/bash
+# Activate the child theme on a local site and check that nothing is lost: one report instead of separate commands.
+#
+# Usage, from the WordPress root: <skill>/scripts/activate-child <theme folder>
+set -uo pipefail
+WP="$(cd "$(dirname "$0")" && pwd)/wp"
+theme=${1:-}
+[[ -f "wp-content/themes/$theme/style.css" && -n "$theme" ]] || { echo "Нет темы: wp-content/themes/$theme" >&2; exit 1; }
+[[ "$("$WP" eval 'echo wp_get_environment_type();' 2>/dev/null)" == production && "${2:-}" != --production ]] && {
+	echo "Сайт сообщает, что он рабочий (production). Включать только с согласия: добавить --production" >&2; exit 1; }
+
+url=$("$WP" option get home)
+page=$(mktemp)
+trap 'rm -f "$page"' EXIT
+code() { curl -sL -o "$page" -w '%{http_code}' "$url/"; }
+
+before=$(code)
+"$WP" theme activate "$theme" || exit 1
+code >/dev/null # YOOtheme copies the parent settings on the first visit.
+after=$(code)
+
+echo "- главная: было $before, стало $after"
+echo "- стили дочерней темы на странице: $(grep -q "themes/$theme/css/" "$page" && echo есть || echo НЕТ)"
+echo "- ошибки PHP на странице: $(grep -qiE '<b>(fatal error|warning|parse error)</b>|critical error' "$page" && echo ЕСТЬ || echo нет)"
+"$WP" eval '
+	$parent = get_option( "theme_mods_" . get_template(), [] );
+	$child  = get_option( "theme_mods_" . get_stylesheet(), [] );
+	foreach ( [ "config" => "настройки YOOtheme", "nav_menu_locations" => "места меню" ] as $key => $name ) {
+		echo "- $name: ", ( $parent[ $key ] ?? null ) === ( $child[ $key ] ?? null ) ? "как в родительской" : "ОТЛИЧАЮТСЯ от родительской", "\n";
+	}'
+[[ "$after" == 200 ]]
