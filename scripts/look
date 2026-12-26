@@ -18,8 +18,11 @@ fi
 echo "Git: $([[ -d .git ]] && echo есть || echo нет)"
 
 echo; echo "Документы:"
-for f in CLAUDE.md .claude/CLAUDE.md .claude/brief.md .claude/TZ.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do
+for f in CLAUDE.md .claude/CLAUDE.md .claude/checklist.md .claude/docs/overview.md .claude/docs/journal.md; do
 	echo "- $f: $([[ -f "$f" ]] && echo "есть, строк $(wc -l <"$f" | tr -d ' ')" || echo нет)"
+done
+for f in .claude/brief.md .claude/TZ.md; do
+	[[ -f "$f" ]] && echo "- $f: старый файл скила, перенести в CLAUDE.md и docs/overview.md"
 done
 quiz=$(cat .claude/CLAUDE.md CLAUDE.md 2>/dev/null | sed -nE 's/^- Опрос: *//p' | head -n 1)
 echo "- опрос: ${quiz:-отметки нет}"
