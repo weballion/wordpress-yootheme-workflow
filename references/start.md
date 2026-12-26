@@ -44,7 +44,7 @@
 1. Настройки WordPress, название сайта.
 2. Дочерняя тема.
 3. Плагин проекта, без невыбранных модулей.
-4. Комментарии, стандартные темы, Akismet и Hello Dolly.
+4. Комментарии, дефолтные темы и плагины.
 5. Плагины, затем их настройка по [plugins.md](plugins.md).
 6. Настройки YOOtheme.
 7. SSH: подключение, только чтение.
@@ -58,9 +58,9 @@
 | 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw` |
 | название | `wp option update blogname '<название>'` |
 | комментарии | модуль `comments`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |
-| стандартные темы | `wp theme delete <имя> …`, только названные в карточке; вернуть — `wp theme install <имя>` |
-| Akismet, Hello Dolly | `wp plugin delete akismet hello`, только неактивные |
-| плагины | `wp plugin install <slug> … --activate`: `contact-form-7`, `flamingo`, `woocommerce`, `seo-by-rank-math`, `cyr2lat`, `advanced-custom-fields`, `filebird`, `duplicate-post`, `classic-editor`, `simple-history` |
+| дефолтные темы | `wp theme delete <имя> …`, только названные в карточке; вернуть — `wp theme install <имя>` |
+| дефолтные плагины | `wp plugin delete akismet hello`, только неактивные |
+| плагины | `wp plugin install <slug> … --activate`: `contact-form-7`, `flamingo`, `woocommerce`, `seo-by-rank-math`, `cyr2lat`, `advanced-custom-fields`, `duplicate-post`, `classic-editor`, `simple-history` |
 
 | Выбрано | Команда скила, из `scripts/` |
 |---|---|
