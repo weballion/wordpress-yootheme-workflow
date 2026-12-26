@@ -30,7 +30,7 @@ description: >-
 | Чек-лист | почти всё открыто | сделанное отмечено по проверке |
 | Дальше | этап 3 | этап 5, 6 или 7 — по состоянию сайта |
 
-5. Собрать чек-лист работ до и после запуска и предложить вести его отдельным плагином — [references/checklist-plugin.md](references/checklist-plugin.md).
+5. Собрать чек-лист работ до и после запуска и рекомендации под тип сайта. Предложить вести их вместе с журналом в админке отдельным плагином — [references/checklist-plugin.md](references/checklist-plugin.md). WordPress ещё не установлен — вести файлом, плагин поставить на этапе 4.
 
 Документы создавать после того, как пользователь ответил на вопросы. Имеющиеся файлы не перезаписывать.
 
@@ -54,9 +54,9 @@ description: >-
 
 **3. Проверка рисков.** До наполнения проверить малой пробой то, что дорого переделывать: 5–10 настоящих записей в выбранной модели данных, схему адресов, фильтры на полном объёме каталога, загрузку из внешнего источника. Пробные данные удалить. Порядок пробы — в [references/data-model.md](references/data-model.md), раздел 8.
 
-**4. Основа.** Идти по [references/setup.md](references/setup.md): индексация, git, дочерняя тема и плагин проекта, фото, плагины, YOOtheme, демо-материалы, сервер. Отмечать по [checklists/setup.md](checklists/setup.md).
+**4. Основа.** Идти по [references/setup.md](references/setup.md): индексация, git, дочерняя тема и плагин проекта, фото, плагины, YOOtheme, демо-материалы, сервер. Настройки плагинов — [references/plugins.md](references/plugins.md), запросы администратору — [references/hosting.md](references/hosting.md). Отмечать по [checklists/setup.md](checklists/setup.md).
 
-**5. Разработка.** Одна задача за раз: локально → проверка → согласие → прод → проверка на проде → запись решения. Перед работой с билдером, стилем или шаблонами прочитать [references/yootheme.md](references/yootheme.md), для каталога и заказа — [references/woocommerce.md](references/woocommerce.md), для адресов, мета и заголовков — [references/seo.md](references/seo.md), перед переносом — [references/transfer.md](references/transfer.md).
+**5. Разработка.** Одна задача за раз: локально → проверка → согласие → прод → проверка на проде → запись решения. Перед работой с билдером, стилем или шаблонами прочитать [references/yootheme.md](references/yootheme.md), для каталога и заказа — [references/woocommerce.md](references/woocommerce.md), для адресов, мета и заголовков — [references/seo.md](references/seo.md), перед переносом — [references/transfer.md](references/transfer.md). Готовые решения, которые стоит предложить, — [references/solutions.md](references/solutions.md); данные из Airtable или другой таблицы — [references/airtable.md](references/airtable.md); форма контактов — [references/plugins.md](references/plugins.md).
 
 **6. Запуск.** Закрыть все задачи «До запуска» из чек-листа проекта; основа — [checklists/launch.md](checklists/launch.md). Каждый пункт подтвердить фактом, а не памятью. Открывать сайт для поиска — после отдельного согласия.
 
@@ -78,7 +78,7 @@ description: >-
 
 - `TZ.md` — что и зачем: требования и задачи.
 - `CLAUDE.md` — как устроено и как работать. Он загружается в каждую сессию: держать до 200 строк, подробности выносить в `.claude/docs/` со ссылкой.
-- `docs/journal.md` — когда и почему принято решение.
+- `docs/journal.md` или «Журнал» плагина — когда и почему принято решение. Вести что-то одно.
 - `docs/overview.md` — что это за сайт и что где лежит.
 - Чек-лист (плагин или `checklist.md`) — что сделано и что осталось. Статусы обновлять в конце каждой работы.
 

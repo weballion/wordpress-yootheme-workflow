@@ -1,0 +1,24 @@
+<div class="uk-grid uk-child-width-1-1" uk-grid>
+    <div>
+        <label class="uk-form-label" for="contact-name">Имя*</label>
+        <div>[text* your-name autocomplete:name id:contact-name class:uk-input]</div>
+    </div>
+    <div>
+        <label class="uk-form-label" for="contact-email">Email*</label>
+        <div>[email* your-email autocomplete:email id:contact-email class:uk-input placeholder "name@example.com"]</div>
+    </div>
+    <div>
+        <label class="uk-form-label" for="contact-phone">Телефон</label>
+        <div>[tel your-phone autocomplete:tel id:contact-phone class:uk-input]</div>
+    </div>
+    <div>
+        <label class="uk-form-label" for="contact-message">Сообщение*</label>
+        <div>[textarea* your-message x4 id:contact-message class:uk-textarea]</div>
+    </div>
+    <div>
+        [acceptance privacy] Я согласен(на) на обработку персональных данных в соответствии с <a href="{privacy_url}" target="_blank">политикой конфиденциальности</a>[/acceptance]
+    </div>
+    <div>
+        [submit class:uk-button class:uk-button-primary "Отправить"]
+    </div>
+</div>

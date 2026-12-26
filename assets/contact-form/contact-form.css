@@ -1,0 +1,37 @@
+/* Contact Form 7 in the look of YOOtheme. The error hint sits in the gap under the field,
+   so the button does not move when errors appear. */
+.wpcf7-form .uk-grid {
+	row-gap: 26px;
+}
+
+.wpcf7-form .uk-grid > .uk-grid-margin {
+	margin-top: 0;
+}
+
+.wpcf7-form-control-wrap {
+	display: block;
+	position: relative;
+}
+
+.wpcf7-form-control-wrap .wpcf7-not-valid-tip {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	margin-top: 2px;
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.wpcf7-form .wpcf7-not-valid {
+	border-color: #dc3232;
+}
+
+.wpcf7-form .wpcf7-list-item {
+	margin: 0;
+}
+
+.wpcf7 form .wpcf7-response-output {
+	margin: 20px 0 0;
+	padding: 12px 16px;
+	border-width: 1px;
+}

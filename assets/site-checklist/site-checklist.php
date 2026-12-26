@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Site Checklist
- * Description: Чек-лист работ по сайту: что сделано, что осталось до запуска и что делать после него.
+ * Description: Чек-лист работ до и после запуска, рекомендации и журнал решений.
  * Version: 1.0.0
  * Requires PHP: 8.1
  * Update URI: false

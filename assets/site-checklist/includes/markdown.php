@@ -1,48 +1,59 @@
 <?php
 /**
- * Import and export of the checklist as Markdown.
+ * Import and export as Markdown.
  *
- * "## До запуска" and "## После запуска" are stages, "### …" sections, "- [ ]" open, "- [x]" done,
- * "- [-]" not needed; an indented line under a task is its note.
+ * "## До запуска" and "## После запуска" are stages, "### …" sections. Marks: "[ ]" to do, "[~]" waiting,
+ * "[x]" done, "[-]" not needed, "[?]" recommendation. An indented line is the note of the task above,
+ * "  Итог: …" its result. "## Журнал" holds entries "- 2026-01-31: text".
  */
 
 defined( 'ABSPATH' ) || exit;
 
-const SITE_CHECKLIST_MARKS = [ 'open' => ' ', 'done' => 'x', 'skipped' => '-' ];
+const SITE_CHECKLIST_MARKS = [ 'open' => ' ', 'waiting' => '~', 'done' => 'x', 'skipped' => '-', 'advice' => '?' ];
 
 /**
- * Import tasks; a mark in the file closes an open task, an empty box never reopens a closed one.
+ * Import tasks and journal; tasks the site already has keep their status, note and result.
  */
 function site_checklist_import( string $markdown ): int {
 	$stage   = '';
 	$section = '';
 	$id      = '';
 	$count   = 0;
+	$journal = false;
 	foreach ( preg_split( '/\R/u', $markdown ) as $line ) {
 		if ( preg_match( '/^## (.+)$/u', $line, $m ) ) {
 			$stage   = (string) array_search( trim( $m[1] ), SITE_CHECKLIST_STAGES, true );
+			$journal = 'Журнал' === trim( $m[1] );
 			$section = '';
 			$id      = '';
 		} elseif ( preg_match( '/^### (.+)$/u', $line, $m ) ) {
 			$section = trim( $m[1] );
 			$id      = '';
-		} elseif ( $stage && preg_match( '/^- \[([ xX-])\] (.+)$/u', $line, $m ) ) {
-			$id     = site_checklist_add( $m[2], $stage, $section );
-			$status = array_search( strtolower( $m[1] ), SITE_CHECKLIST_MARKS, true );
-			if ( 'open' !== $status && 'open' === site_checklist_tasks()[ $id ]['status'] ) {
-				site_checklist_set_status( $id, $status );
-			}
+		} elseif ( $journal && preg_match( '/^- (\d{4}-\d\d-\d\d): (.+)$/u', $line, $m ) ) {
+			site_checklist_log( $m[2], $m[1] );
 			++$count;
-		} elseif ( $id && preg_match( '/^\s{2,}(\S.*)$/u', $line, $m ) ) {
-			$task = site_checklist_tasks()[ $id ];
-			site_checklist_add( $task['title'], $stage, $section, $m[1] );
+		} elseif ( $stage && preg_match( '/^- \[([ xX~?-])\] (.+)$/u', $line, $m ) ) {
+			$status = array_search( strtolower( $m[1] ), SITE_CHECKLIST_MARKS, true );
+			$id     = site_checklist_add( $m[2], $stage, $section, '', $status );
+			++$count;
+		} elseif ( $id && preg_match( '/^\s{2,}(Итог: )?(\S.*)$/u', $line, $m ) ) {
+			site_checklist_fill( $id, $m[1] ? 'result' : 'note', $m[2] );
 		}
 	}
 	return $count;
 }
 
 /**
- * The checklist as Markdown.
+ * Fill an empty note or result of a task.
+ */
+function site_checklist_fill( string $id, string $field, string $text ): void {
+	$tasks                  = site_checklist_tasks();
+	$tasks[ $id ][ $field ] = $tasks[ $id ][ $field ] ?: sanitize_text_field( $text );
+	site_checklist_save( $tasks );
+}
+
+/**
+ * Tasks and journal as Markdown.
  */
 function site_checklist_export(): string {
 	$out = "# Чек-лист работ\n";
@@ -53,8 +64,13 @@ function site_checklist_export(): string {
 			foreach ( $tasks as $task ) {
 				$out .= '- [' . SITE_CHECKLIST_MARKS[ $task['status'] ] . "] {$task['title']}\n";
 				$out .= $task['note'] ? "  {$task['note']}\n" : '';
+				$out .= $task['result'] ? "  Итог: {$task['result']}\n" : '';
 			}
 		}
+	}
+	$out .= "\n## Журнал\n\n";
+	foreach ( site_checklist_journal() as $entry ) {
+		$out .= "- {$entry['date']}: {$entry['text']}\n";
 	}
 	return $out;
 }
