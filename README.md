@@ -82,6 +82,7 @@ wordpress-yootheme-workflow/
 │   ├── setup.md             настройка новой установки
 │   ├── plugins.md           настройки плагинов
 │   ├── solutions.md         готовые решения
+│   ├── multilingual.md      несколько языков
 │   ├── hosting.md           запросы администратору хостинга
 │   ├── yootheme.md          билдер, шаблоны, стиль
 │   ├── woocommerce.md       магазин и каталог
