@@ -36,6 +36,7 @@ function site_project_module_switch(): void {
  * Cards of the modules.
  */
 function site_project_modules_cards(): void {
+	$details = require __DIR__ . '/module-details.php';
 	echo '<h2 id="modules">Функции плагина</h2><div class="site-dash__modules">';
 	foreach ( SITE_PROJECT_MODULES as $id => $module ) {
 		$on = site_project_module_is_on( $id );
@@ -47,9 +48,23 @@ function site_project_modules_cards(): void {
 			esc_html( $module['text'] )
 		);
 		$module['switch'] ? site_project_module_button( $id, $module['name'], $on ) : print( '<span>Работает всегда</span>' );
-		echo '</div></div>';
+		echo '</div>';
+		empty( $details[ $id ] ) || site_project_module_details( $module['name'], $details[ $id ] );
+		echo '</div>';
 	}
 	echo '</div>';
+}
+
+/**
+ * "i" on the card and the window it opens.
+ */
+function site_project_module_details( string $name, array $details ): void {
+	printf( '<button type="button" class="site-dash__info" aria-label="Подробнее: %s" onclick="this.nextElementSibling.showModal()"><span class="dashicons dashicons-info-outline"></span></button>', esc_attr( $name ) );
+	printf( '<dialog class="site-dash__dialog" closedby="any" aria-label="%1$s"><h2>%2$s</h2>', esc_attr( $name ), esc_html( $name ) );
+	foreach ( $details as $heading => $text ) {
+		printf( '<p><b>%s</b>%s</p>', esc_html( $heading ), esc_html( $text ) );
+	}
+	echo '<form method="dialog"><button class="button">Закрыть</button></form></dialog>';
 }
 
 /**
