@@ -98,7 +98,6 @@ wordpress-yootheme-workflow/
 ├── references/              справочники, Claude читает нужный по ходу работы
 │   ├── start.md             первый запуск на сайте
 │   ├── quiz.md              вопросы карточками
-│   ├── questions.md         запас вопросов для разработки
 │   ├── site-types.md        типы сайтов
 │   ├── existing-site.md     обзор готового сайта
 │   ├── checklist-plugin.md  страница в админке, рекомендации и задачи
