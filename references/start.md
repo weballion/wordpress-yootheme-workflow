@@ -57,6 +57,7 @@
 | название | `wp option update blogname '<название>'` |
 | время и дата | `wp option update timezone_string 'Europe/Berlin'`, `wp option update date_format 'd.m.Y'` (или `'j F Y'`), `wp option update time_format 'H:i'`; проверить `wp eval 'echo wp_date( "d.m.Y H:i" );'` |
 | комментарии | модуль `comments`; плагина проекта нет — `wp option update default_comment_status closed` и `wp option update default_ping_status closed` (только новые записи), у имеющихся — `wp post update <ID …> --comment_status=closed`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |
+| верхняя панель на сайте | `wp user meta update <ID> show_admin_bar_front false`, только названным пользователям; вернуть — `true` или Пользователи → Профиль, «Показывать верхнюю панель при просмотре сайта» |
 | дефолтные темы | `wp theme delete <имя> …`, только названные в карточке; вернуть — `wp theme install <имя>` |
 | дефолтные плагины | `wp plugin delete akismet hello`, только неактивные |
 | плагины | `wp plugin install <slug> … --activate`: `contact-form-7`, `flamingo`, `woocommerce`, `seo-by-rank-math`, `cyr2lat`, `advanced-custom-fields`, `duplicate-post`, `classic-editor`, `simple-history` |

@@ -7,6 +7,10 @@ SKILL=$(cd "$(dirname "$0")/.." && pwd)
 WP="$SKILL/scripts/wp"
 
 rules() { [[ -f "$1" ]] && sed -nE 's/.*yootheme-workflow rules ([0-9]+).*/\1/p' "$1" | head -n 1; }
+# PHP errors of today without those of WP-CLI commands themselves: errors_today <log file>.
+errors_today() {
+	grep -aF "[$(LC_ALL=C date -u +%d-%b-%Y)" "$1" | grep -aE "\] PHP (Fatal|Parse|Warning|Notice|Deprecated|Recoverable)" | grep -avF "phar://" | sed -E 's/^\[[^]]*\] //'
+}
 version() { [[ -f "$1" ]] && sed -nE 's/^[ *]*Version: *//p' "$1" | head -n 1; }
 
 echo "Папка: $PWD"
@@ -33,6 +37,16 @@ checklist=$(ls wp-content/plugins/*/includes/checklist/checklist.php 2>/dev/null
 echo "- чек-лист в плагине проекта: ${checklist:+$(cut -d/ -f3 <<<"$checklist") }$([[ -n "$checklist" ]] && version "$checklist" || echo нет), в скиле: $(version "$SKILL/assets/project-plugin/includes/checklist/checklist.php")"
 
 if [[ -f wp-load.php ]]; then
+	echo; echo "Журнал ошибок PHP:"
+	found=
+	for log in ../../logs/php/error.log wp-content/debug.log; do
+		[[ -f "$log" ]] || continue
+		found=1
+		errors=$(errors_today "$log")
+		echo "- $log: сегодня (UTC) $(grep -c . <<<"$errors")"
+		[[ -z "$errors" ]] || sort <<<"$errors" | uniq -c | sort -rn | head -n 5 | sed -E 's/^ *([0-9]+) (.*)/  \1 раз: \2/' | cut -c1-300
+	done
+	[[ -n "$found" ]] || echo "- файла нет: запись ошибок выключена или журнал ведёт сервер"
 	echo; echo "Темы:"
 	for css in wp-content/themes/*/style.css; do
 		parent=$(sed -nE 's/^[ *]*Template: *//p' "$css" | head -n 1)
