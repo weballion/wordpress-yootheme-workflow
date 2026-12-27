@@ -1,6 +1,6 @@
 <?php
 /**
- * Page of the project in the admin menu, everything on one page: numbers, what needs attention, current settings, modules, checklist.
+ * Page of the project in the admin menu, everything on one page: numbers, current settings, modules, checklist.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -28,27 +28,11 @@ function site_project_page(): void {
 				<a class="site-dash__kpi" href="#checklist"><b><?php echo esc_html( $number ); ?></b><?php echo esc_html( $label ); ?></a>
 			<?php endforeach; ?>
 		</div>
-		<div class="site-dash__row">
-			<?php site_project_attention_card(); ?>
-			<?php site_project_settings_card(); ?>
-		</div>
+		<?php site_project_settings_card(); ?>
 		<?php site_project_modules_cards(); ?>
 		<?php site_checklist_card(); ?>
 	</div>
 	<?php
-}
-
-/**
- * Card with the failed checks.
- */
-function site_project_attention_card(): void {
-	echo '<div class="site-dash__card"><h2>Требует внимания</h2>';
-	$messages = site_project_attention();
-	foreach ( $messages as $message ) {
-		printf( '<p class="site-dash__issue">%s</p>', esc_html( $message ) );
-	}
-	echo $messages ? '' : '<p class="site-dash__ok">Проблем не найдено.</p>';
-	echo '</div>';
 }
 
 /**

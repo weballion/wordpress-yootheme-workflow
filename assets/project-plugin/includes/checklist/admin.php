@@ -22,7 +22,6 @@ function site_checklist_numbers(): array {
 	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
 	$after = site_checklist_open( 'after' );
 	return [ 'Осталось до запуска' => site_checklist_open( 'before' ) ] + ( $after ? [ 'Осталось после запуска' => $after ] : [] ) + [
-		'Ждём ответа'  => $count['waiting'] ?? 0,
 		'Сделано'      => $count['done'] ?? 0,
 		'Рекомендации' => $count['advice'] ?? 0,
 	];

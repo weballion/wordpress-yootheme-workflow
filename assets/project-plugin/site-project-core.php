@@ -30,7 +30,6 @@ foreach ( array_filter( array_keys( SITE_PROJECT_MODULES ), 'site_project_module
 }
 
 if ( is_admin() ) {
-	require SITE_PROJECT_DIR . '/includes/attention.php';
 	require SITE_PROJECT_DIR . '/includes/settings-table.php';
 	require SITE_PROJECT_DIR . '/includes/admin-page.php';
 }
