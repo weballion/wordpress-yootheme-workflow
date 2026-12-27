@@ -98,7 +98,7 @@ function site_checklist_section( string $name, array $tasks ): void {
  * Text for output: escaped, `words in backticks` as code, the labels of a note in bold.
  */
 function site_checklist_html( string $text ): string {
-	return preg_replace( [ '/`([^`]+)`/', '/^(Решение|Проверка):/u' ], [ '<code>$1</code>', '<b>$1:</b>' ], esc_html( $text ) );
+	return preg_replace( [ '/`([^`]+)`/', '/^(Решение|Размеры|Проверка):/u' ], [ '<code>$1</code>', '<b>$1:</b>' ], esc_html( $text ) );
 }
 
 /**
@@ -108,7 +108,7 @@ function site_checklist_row( string $id, array $task ): void {
 	$status = SITE_CHECKLIST_STATUSES[ $task['status'] ];
 	$notes  = site_checklist_is_closed( $task )
 		? [ implode( ', ', array_filter( [ $status, $task['date'] ] ) ) . ( $task['result'] ? ': ' . $task['result'] : '' ) ]
-		: [ ...preg_split( '/\s+(?=(?:Решение|Проверка): )/u', $task['note'] ), 'waiting' === $task['status'] ? implode( ': ', array_filter( [ $status, $task['result'] ] ) ) : '' ];
+		: [ ...preg_split( '/\s+(?=(?:Решение|Размеры|Проверка): )/u', $task['note'] ), 'waiting' === $task['status'] ? implode( ': ', array_filter( [ $status, $task['result'] ] ) ) : '' ];
 	printf(
 		'<li class="is-%s"><span class="dashicons dashicons-%s" title="%s"></span><div>%s',
 		esc_attr( $task['status'] ),
