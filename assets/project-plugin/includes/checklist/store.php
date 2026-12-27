@@ -88,6 +88,16 @@ function site_checklist_set_status( string $id, string $status, string $result =
 }
 
 /**
+ * Remove tasks; returns how many were found.
+ */
+function site_checklist_remove( array $ids ): int {
+	$tasks = site_checklist_tasks();
+	$left  = array_diff_key( $tasks, array_flip( $ids ) );
+	site_checklist_save( $left );
+	return count( $tasks ) - count( $left );
+}
+
+/**
  * Tasks grouped by section, those without a section first: [ section => [ id => task ] ].
  *
  * @param string    $stage  Stage, empty for both.

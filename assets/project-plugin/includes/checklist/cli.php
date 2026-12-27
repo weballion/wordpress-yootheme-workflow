@@ -1,6 +1,6 @@
 <?php
 /**
- * WP-CLI: wp site-checklist list|add|status|import|export.
+ * WP-CLI: wp site-checklist list|add|status|remove|import|export.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -70,6 +70,16 @@ class Site_Checklist_Command {
 	public function status( $args, $assoc ) {
 		site_checklist_set_status( $args[0], $args[1], $assoc['result'] ?? '' ) || WP_CLI::error( 'нет такой задачи или статуса' );
 		WP_CLI::success( "{$args[0]}: {$args[1]}" );
+	}
+
+	/**
+	 * Убрать задачи из списка совсем.
+	 *
+	 * <id>...
+	 * : ID из списка.
+	 */
+	public function remove( $args ) {
+		WP_CLI::success( 'убрано: ' . site_checklist_remove( $args ) );
 	}
 
 	/**

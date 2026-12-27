@@ -20,12 +20,11 @@ function site_checklist_badge(): string {
  */
 function site_checklist_numbers(): array {
 	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
-	return [
-		'Осталось до запуска'    => site_checklist_open( 'before' ),
-		'Осталось после запуска' => site_checklist_open( 'after' ),
-		'Ждём ответа'            => $count['waiting'] ?? 0,
-		'Сделано'                => $count['done'] ?? 0,
-		'Рекомендации'           => $count['advice'] ?? 0,
+	$after = site_checklist_open( 'after' );
+	return [ 'Осталось до запуска' => site_checklist_open( 'before' ) ] + ( $after ? [ 'Осталось после запуска' => $after ] : [] ) + [
+		'Ждём ответа'  => $count['waiting'] ?? 0,
+		'Сделано'      => $count['done'] ?? 0,
+		'Рекомендации' => $count['advice'] ?? 0,
 	];
 }
 

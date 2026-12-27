@@ -13,6 +13,8 @@ function site_project_settings(): array {
 	$sizes     = apply_filters( 'intermediate_image_sizes_advanced', wp_get_registered_image_subsizes(), [], 0 );
 	$comments  = apply_filters( 'comments_open', 'open' === get_option( 'default_comment_status' ), 0 );
 	return [
+		'Название сайта'      => [ get_option( 'blogname' ), 'Настройки → Общие' ],
+		'Время и дата'        => [ wp_timezone_string() . ', ' . wp_date( get_option( 'date_format' ) ), 'Настройки → Общие' ],
 		'Поисковики'          => [ get_option( 'blog_public' ) ? 'открыт' : 'закрыт', 'Настройки → Чтение' ],
 		'Постоянные ссылки'   => [ get_option( 'permalink_structure' ) ?: 'выключены', 'Настройки → Постоянные ссылки' ],
 		'Версии страницы'     => [ site_project_revisions(), 'WP_POST_REVISIONS в wp-config.php' ],
