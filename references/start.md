@@ -53,7 +53,7 @@
 
 | Выбрано | Команда, через `scripts/wp` |
 |---|---|
-| закрыть от поисковиков | `wp option update blog_public 0`; открытие — задача этапа «Запуск» |
+| закрыть от поисковиков | `wp option update blog_public 0`; открывать на этапе «Запуск», после согласия |
 | постоянные ссылки | `wp rewrite structure '/%postname%/'`, затем `wp rewrite flush`; открыть страницу по новому адресу. На Apache `.htaccess` так не создаётся: открыть Настройки → Постоянные ссылки и сохранить |
 | 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw`. Проверить: `wp eval 'echo json_encode( WP_POST_REVISIONS );'` — `true` значит «без ограничения». Не `wp config get`: пока константы нет в файле, он завершается ошибкой |
 | название | `wp option update blogname '<название>'` |
