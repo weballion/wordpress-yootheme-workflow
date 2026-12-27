@@ -31,6 +31,11 @@ foreach ( $transfer_data['dry'] ? [] : $values as $path => $new ) {
 		'page_template' => $new['template'],
 		'post_content'  => $new['content'],
 	];
+	if ( 'future' === $new['status'] ) {
+		$fields += [ 'post_date' => get_date_from_gmt( $new['date'] ), 'post_date_gmt' => $new['date'], 'edit_date' => true ];
+	} elseif ( $page && 'future' === $page->post_status ) { // With the old date WordPress would keep it scheduled.
+		$fields += [ 'post_date' => current_time( 'mysql' ), 'post_date_gmt' => current_time( 'mysql', true ), 'edit_date' => true ];
+	}
 	if ( $page ) {
 		$id = wp_update_post( wp_slash( [ 'ID' => $page->ID ] + $fields ), true );
 	} else {

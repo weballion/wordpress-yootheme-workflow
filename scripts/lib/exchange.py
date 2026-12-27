@@ -9,14 +9,14 @@ import shutil
 import sys
 from pathlib import Path
 
-from layout import NEW, fingerprints, layout, pictures, show_diff, site_ids, strings
+from layout import NEW, UPLOADS, fingerprints, layout, pictures, show_diff, site_ids, strings
 from transfer import ROOT, STATE, address_left, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, local_wp, php, readdress
 
 # Kinds of each command: heading in the list of everything.
 KINDS = {"page": {"page": "Страницы"}, "yootheme": {"template": "Шаблоны", "settings": "Настройки", "menu": "Меню"}}
 CODE = {"page": ["page-export.php", "page-import.php"],
         "yootheme": ["yootheme-refs.php yootheme-export.php", "yootheme-refs.php yootheme-import.php"]}
-FIELDS = {"title": "Заголовок", "status": "Статус", "excerpt": "Цитата", "order": "Порядок", "template": "Шаблон"}
+FIELDS = {"title": "Заголовок", "status": "Статус", "excerpt": "Цитата", "order": "Порядок", "template": "Шаблон", "date": "Дата публикации, UTC", "password": "Пароль"}
 STYLE = {"less", "style", "custom_less"}
 
 
@@ -25,14 +25,20 @@ class Route:
 
     def __init__(self, prod, pull):
         self.prod, self.pull = prod, pull
+        self.folder = ""  # Backup folder with the pictures, when a version is restored.
         sites = {"здесь": lambda code: answer(local_wp(["eval-file", "-"], code)), "на проде": lambda code: answer(prod.wp("eval-file -", code))}
         self.source, self.target = ("на проде", "здесь") if pull else ("здесь", "на проде")
         self.read, self.write = sites[self.source], sites[self.target]
 
-    def rsync(self, options, files, target="./"):
-        """Copy files in this direction; `target` is a local folder."""
-        ends = (self.prod.path(), target) if self.pull else ("./", self.prod.path())
-        return self.prod.rsync(options, *ends, files)
+    def rsync(self, options, files):
+        """Copy files in this direction."""
+        return self.prod.rsync(options, self.folder or (self.prod.path() if self.pull else "./"), "./" if self.pull else self.prod.path(), files)
+
+    def fingerprints(self, files):
+        """Contents of the files that will be copied."""
+        if self.pull and not self.folder:
+            return self.prod.shell("while IFS= read -r f; do cksum \"$f\"; done", "\n".join(files) + "\n")
+        return fingerprints(files, Path(self.folder or ROOT))
 
     def split_files(self, files):
         """Files that the source has and does not have."""
@@ -41,6 +47,11 @@ class Route:
         else:
             found = {f for f in files if (ROOT / f).is_file()}
         return sorted(found), sorted(set(files) - found)
+
+    def from_backup(self, folder):
+        """Take pictures from a backup folder instead of the other site; returns their names."""
+        self.folder = f"{folder.resolve()}/"
+        return sorted(str(f.relative_to(folder)) for f in (folder / UPLOADS).rglob("*") if f.is_file())
 
     def files_to_copy(self, files):
         """Files that differ: {path: "новый" or what it replaces}. Prints them."""
@@ -114,14 +125,25 @@ def show(kind, values, route, target):
         if old is None:
             print(f"  {route.target} нет, будет создано" + (f", статус {value['status']}" if kind == "page" else ""))
         elif kind != "page":
-            show_diff(old, value, route.target, route.source)
+            show_diff(old, value, route.target, route.source, name)
         else:
             for key, label in FIELDS.items():
-                if old[key] != value[key]:
-                    print(f"  {label}: {old[key]!r} -> {value[key]!r}")
+                if old.get(key) != value.get(key):
+                    print(f"  {label}: {old.get(key)!r} -> {value.get(key)!r}")
             if old["content"] != value["content"] and not show_diff(layout(old["content"]) or old["content"], layout(value["content"]) or value["content"], route.target, route.source):
                 print("  Макет: отличается только запасной HTML")
     return changed
+
+
+def protect(values, route, target):
+    """Never open a page that has a password: a new one becomes a draft, for an existing one a person sets the password."""
+    for name, value in values.items():
+        old = target.get(name)
+        if old is None and value.get("password"):
+            print(f"Внимание: {name}: страница с паролем. Пароль не переносится, {route.target} она будет черновиком: задать пароль там и опубликовать.")
+            values[name] = {key: item for key, item in value.items() if key not in ("password", "date")} | {"status": "draft"}
+        elif old is not None and bool(old.get("password")) != bool(value.get("password")):
+            fail(f"{name}: пароль страницы задан только {route.source if value.get('password') else route.target}. Сделать одинаково в админке, затем повторить: сам пароль команда не переносит.")
 
 
 def warn(kind, values, missing, route, source, target):
@@ -199,11 +221,12 @@ def exchange(what, pull, usage):
     if kind in ("settings", "menu"):
         target["ready"] or fail(f"{route.target} нет настроек YOOtheme: открыть там кастомайзер и сохранить один раз.")
         source["theme"] == target["theme"] or fail(f"темы разные: {route.source} {source['theme']}, {route.target} {target['theme']}. Настройки хранятся у каждой темы свои.")
+    kind == "page" and protect(values, route, target["page"])
     changed = show(kind, values, route, target)
-    files, missing = route.split_files(pictures({name: layout(value["content"]) or value["content"] for name, value in values.items()} if kind == "page" else values))
+    restored = names[0] == "restore"
+    files, missing = (route.from_backup(Path(names[1]).parent), []) if restored else route.split_files(pictures({name: layout(value["content"]) or value["content"] for name, value in values.items()} if kind == "page" else values))
     copied = route.files_to_copy(files)
     warn(kind, changed, missing, route, source, target)
-    restored = names[0] == "restore"
     restored or remember(kind, {name: value for name, value in values.items() if name not in changed}, target["home"], prod_home)
     if not changed and not copied:
         print("\nПереносить нечего.")
@@ -215,7 +238,7 @@ def exchange(what, pull, usage):
         route.write(php(write, {**data, "dry": True}))  # Stops if the target lacks something that is named.
         check_edits(kind, old, route, target, prod_home, over)
     command = [Path(sys.argv[0]).name, *(name if re.fullmatch(r"[\w./%-]+", name) else f"'{name}'" for name in names), *([f"--over-{'local' if pull else 'prod'}"] if over else [])]
-    sums = route.prod.shell("while IFS= read -r f; do cksum \"$f\"; done", "\n".join(copied) + "\n") if pull and copied else fingerprints(copied) if copied else ""
+    sums = route.fingerprints(copied) if copied else ""
     if not confirm([changed, old, copied, sums], code, " ".join(command), route.target):
         return
 

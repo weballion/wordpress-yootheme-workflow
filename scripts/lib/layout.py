@@ -3,11 +3,14 @@ import difflib
 import hashlib
 import json
 import re
+import secrets
 import urllib.parse
 
 from transfer import ROOT
 
 UPLOADS = "wp-content/uploads/"
+SECRET = re.compile(r"api|key|token|secret|password", re.I)
+SALT = secrets.token_hex(8)  # New on every run: the printed marks compare values and say nothing about them.
 NEW = "новый"
 
 
@@ -65,14 +68,23 @@ def site_ids(value, name=""):
         yield from re.findall(r"\[[\w-]+ [^\]]*\bid=[^\]]+\]", value)
 
 
-def fingerprints(files):
+def fingerprints(files, folder=ROOT):
     """md5 of local files."""
-    return {f: hashlib.md5((ROOT / f).read_bytes()).hexdigest() for f in files}
+    return {f: hashlib.md5((folder / f).read_bytes()).hexdigest() for f in files}
 
 
-def show_diff(old, new, old_name, new_name):
+def masked(value, name=""):
+    """Value for printing: keys and passwords of services are replaced by a mark, different for different values."""
+    if SECRET.search(name) and value not in (None, "", [], {}) and not isinstance(value, bool):
+        return "скрыто, метка " + hashlib.sha256((SALT + json.dumps(value, sort_keys=True)).encode()).hexdigest()[:6]
+    if isinstance(value, dict):
+        return {key: masked(item, key) for key, item in value.items()}
+    return [masked(item) for item in value] if isinstance(value, list) else value
+
+
+def show_diff(old, new, old_name, new_name, name=""):
     """Print differences of two values as lines of JSON, the first 60; returns whether there are any."""
-    a, b = ((v if isinstance(v, str) else json.dumps(v, indent=1, ensure_ascii=False)).splitlines() for v in (old, new))
+    a, b = ((v if isinstance(v, str) else json.dumps(v, indent=1, ensure_ascii=False)).splitlines() for v in (masked(old, name), masked(new, name)))
     lines = list(difflib.unified_diff(a, b, old_name, new_name, lineterm="", n=1))
     for line in lines[:60]:
         print("  " + line[:200])

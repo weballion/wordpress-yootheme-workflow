@@ -4,12 +4,14 @@
  *
  * "## До запуска" and "## После запуска" are stages, "### …" sections. Marks: "[ ]" to do, "[~]" waiting,
  * "[x]" done, "[-]" not needed, "[?]" recommendation. An indented line is the note of the task above,
- * "  Итог: …" its result.
+ * "  Итог: …" its result, "  Из рекомендаций" a recommendation that has another mark by now.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 const SITE_CHECKLIST_MARKS = [ 'open' => ' ', 'waiting' => '~', 'done' => 'x', 'skipped' => '-', 'advice' => '?' ];
+
+const SITE_CHECKLIST_ADVICE = 'Из рекомендаций';
 
 const SITE_CHECKLIST_COPY = 'Копия чек-листа из админки, обновляется сама. Здесь не править: изменения сотрутся.';
 
@@ -45,13 +47,25 @@ function site_checklist_import( string $markdown ): int {
 			$id      = '';
 		} elseif ( $stage && preg_match( '/^- \[([ xX~?-])\] (.+)$/u', $line, $m ) ) {
 			$status = array_search( strtolower( $m[1] ), SITE_CHECKLIST_MARKS, true );
+			$known  = isset( site_checklist_tasks()[ site_checklist_id( $stage, site_checklist_text( $m[2] ) ) ] );
 			$id     = site_checklist_add( $m[2], $stage, $section, '', $status );
 			++$count;
+		} elseif ( $id && SITE_CHECKLIST_ADVICE === trim( $line ) ) {
+			$known || site_checklist_mark_advice( $id );
 		} elseif ( $id && preg_match( '/^\s{2,}(Итог: )?(\S.*)$/u', $line, $m ) ) {
 			site_checklist_fill( $id, $m[1] ? 'result' : 'note', $m[2] );
 		}
 	}
 	return $count;
+}
+
+/**
+ * Keep an imported task among the recommendations.
+ */
+function site_checklist_mark_advice( string $id ): void {
+	$tasks                  = site_checklist_tasks();
+	$tasks[ $id ]['advice'] = true;
+	site_checklist_save( $tasks );
 }
 
 /**
@@ -74,6 +88,7 @@ function site_checklist_export(): string {
 			$out .= $section ? "\n### $section\n\n" : "\n";
 			foreach ( $tasks as $task ) {
 				$out .= '- [' . SITE_CHECKLIST_MARKS[ $task['status'] ] . "] {$task['title']}\n";
+				$out .= 'advice' !== $task['status'] && site_checklist_is_advice( $task ) ? '  ' . SITE_CHECKLIST_ADVICE . "\n" : '';
 				$out .= $task['note'] ? "  {$task['note']}\n" : '';
 				$out .= $task['result'] ? "  Итог: {$task['result']}\n" : '';
 			}

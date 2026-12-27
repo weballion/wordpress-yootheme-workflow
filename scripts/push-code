@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import ROOT, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, php_answer, run  # noqa: E402
+from transfer import ROOT, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, local_wp, php_answer, run  # noqa: E402
 
 EXCLUDE = [f"--exclude={name}" for name in (".git", ".DS_Store", "node_modules", "*.log")]
 # Files that YOOtheme makes on the server itself.
@@ -58,6 +58,24 @@ def show(path, changes):
         print(f"  … и ещё {len(changes) - 40}")
 
 
+def show_functions(prod, path, on_prod):
+    """Functions of the project plugin are switched on in the database, which this command does not touch."""
+    code = ROOT / path / "includes/modules.php"
+    match = re.search(r"'(\w+)_modules_on'", code.read_text()) if code.is_file() else None
+    if not match:
+        return
+    expression = f'[ get_option( "{match[1]}_modules_on" ), get_option( "{match[1]}_modules_off" ) ]'
+    here, there = answer(local_wp(["eval", php_answer(expression)]))[0], answer(prod.wp(f"eval '{php_answer(expression)}'"))
+    names = lambda value: ", ".join(value) or "ничего" if value else "ничего"
+    if there == [False, False]:
+        print(f"  Функции: на проде не записаны, после переноса все с переключателем будут выключены. Здесь включено: {names(here)}.")
+        on_prod and print(f"  Плагин там уже работал — сначала записать, что включено: wp option update {match[1]}_modules_on '[…]' --format=json")
+    elif there[0] is False:
+        print(f"  Функции: на проде останутся как сейчас, выключено: {names(there[1])}. Здесь включено: {names(here)}.")
+    elif sorted(there[0]) != sorted(here or []):
+        print(f"  Функции отличаются. Здесь включено: {names(here)}; на проде: {names(there[0])}. Меняются на странице плагина.")
+
+
 def main():
     names, code, over = arguments(__doc__)
     if not names:
@@ -75,10 +93,13 @@ def main():
         if there_numbers > here_numbers:
             older.append(path)
         plan[path] = differences(prod, path, ["-n"])
+        if not on_prod:  # rsync of macOS reports files of a missing folder as changed.
+            plan[path] = dict.fromkeys(plan[path], "+")
         show(path, plan[path])
         dirty = run(["git", "status", "--short", "--", path]) if (ROOT / ".git").exists() else ""
         if dirty:
             print(f"  Не сохранено в git: {len(dirty.splitlines())}. Уйдёт и это.")
+        show_functions(prod, path, on_prod)
         if not on_prod:
             print("  Новая папка: после переноса включить тему или плагин отдельно.")
 

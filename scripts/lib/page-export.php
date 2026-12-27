@@ -18,6 +18,9 @@ foreach ( get_posts( [ 'post_type' => 'page', 'post_status' => [ 'publish', 'dra
 		'template' => get_page_template_slug( $page ) ?: 'default',
 		'content'  => $page->post_content,
 	];
+	// Only when they matter, so that fingerprints of ordinary pages stay the same. The password itself is never printed.
+	'future' === $page->post_status && $pages[ $path ]['date'] = $page->post_date_gmt;
+	$page->post_password && $pages[ $path ]['password'] = true;
 	$info[ $path ] = [
 		'url'      => get_permalink( $page ),
 		'modified' => $page->post_modified,

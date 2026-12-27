@@ -1,14 +1,20 @@
 <?php
 /**
  * Create the typical contact form (Contact Form 7) from form.html. An existing form with this title is left as is.
- * No published privacy policy: the consent links to /privacy-policy/, the address the page will get later.
+ * Privacy policy not published: the consent links to the address its draft will get; no draft — to /privacy-policy/.
  *
  * Usage (from the WordPress root): wp eval-file <skill>/assets/contact-form/create.php ["Form title"] [/privacy-url/]
  */
 
 $title   = $args[0] ?? 'Связаться с нами';
 $policy  = get_privacy_policy_url();
-$privacy = $args[1] ?? ( $policy ? wp_make_link_relative( $policy ) : '/privacy-policy/' );
+$draft   = get_post( (int) get_option( 'wp_page_for_privacy_policy' ) ?: -1 );
+if ( ! $policy && $draft && 'trash' !== $draft->post_status ) {
+	$draft->post_status = 'publish'; // Only in memory: the address the page gets when published.
+	$draft->post_name   = $draft->post_name ?: sanitize_title( $draft->post_title );
+}
+$address = $policy ?: ( $draft && 'publish' === $draft->post_status ? get_permalink( $draft ) : '' );
+$privacy = $args[1] ?? ( $address ? wp_make_link_relative( $address ) : '/privacy-policy/' );
 
 class_exists( 'WPCF7_ContactForm' ) || WP_CLI::error( 'Contact Form 7 не активен' );
 get_posts( [ 'post_type' => 'wpcf7_contact_form', 'title' => $title, 'post_status' => 'any' ] ) && WP_CLI::error( "форма «{$title}» уже есть" );
@@ -34,5 +40,5 @@ $form->set_properties( [
 	'additional_settings' => "flamingo_subject: \"Заявка с сайта: [your-name]\"\nacceptance_as_validation: on",
 ] );
 $id = $form->save();
-$policy || isset( $args[1] ) || WP_CLI::warning( "страницы политики нет, ссылка-заглушка ведёт на $privacy" );
+$policy || isset( $args[1] ) || WP_CLI::warning( "политика не опубликована, пока ссылка на $privacy открывает 404" );
 WP_CLI::success( "форма $id, вставка: [contact-form-7 title=\"$title\"]" );
