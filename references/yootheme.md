@@ -119,6 +119,44 @@ builder/<имя>/
 - Один H1 на странице. Тег и вид заголовка — разные настройки. У карточек, аккордеонов и окон проверить тег по умолчанию.
 - У картинок со смыслом есть alt, у декоративных он пустой.
 
+### Ранняя загрузка фото первого экрана
+
+Фон секции YOOtheme загружает скриптом, поэтому браузер узнаёт о нём поздно. Решение из двух частей, нужны обе:
+
+1. В билдере у верхней секции с большим фото включить «Load image eagerly» — в каждом шаблоне и на каждой странице с таким фото. У остальных секций не включать.
+2. В `functions.php` дочерней темы добавить код. Он берёт первую такую секцию и ставит её же варианты фото в `<head>`, поэтому второй файл не скачивается, а новое фото из билдера подхватывается само.
+
+```php
+/**
+ * Preload the first eagerly loaded background image ("Load image eagerly" of a section) in <head>.
+ * The sources are the ones UIkit uses, so the browser does not fetch a second variant.
+ */
+add_action( 'template_redirect', function () {
+	if ( ! is_feed() ) {
+		ob_start( 'site_project_preload_hero' );
+	}
+} );
+
+function site_project_preload_hero( string $html ): string {
+	if ( ! preg_match( '/<div[^>]*\sdata-sources="([^"]+)"[^>]*\sloading="eager"[^>]*\suk-img/', $html, $match ) ) {
+		return $html;
+	}
+	$source = json_decode( html_entity_decode( $match[1], ENT_QUOTES ), true )[0] ?? [];
+	if ( empty( $source['srcset'] ) ) {
+		return $html;
+	}
+	$link = sprintf(
+		'<link rel="preload" as="image" fetchpriority="high" type="%s" imagesrcset="%s" imagesizes="%s">',
+		esc_attr( $source['type'] ?? '' ),
+		esc_attr( $source['srcset'] ),
+		esc_attr( $source['sizes'] ?? '' )
+	);
+	return preg_replace_callback( '/<head[^>]*>/', fn( $head ) => $head[0] . $link, $html, 1 );
+}
+```
+
+`site_project` заменить префиксом проекта. Проверить: в HTML один такой `<link>`; в сети фото скачано один раз и раньше остальных; LCP на телефоне до и после, итог — в чек-лист. Главное фото — не фон, а элемент «Изображение»: код не нужен, включить у элемента раннюю загрузку.
+
 ## 10. Обновление темы
 
 1. Прочитать `CHANGELOG.md` новой версии.
