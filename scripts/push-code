@@ -68,8 +68,10 @@ def show_functions(prod, path, on_prod):
     here, there = answer(local_wp(["eval", php_answer(expression)]))[0], answer(prod.wp(f"eval '{php_answer(expression)}'"))
     names = lambda value: ", ".join(value) or "ничего" if value else "ничего"
     if there == [False, False]:
-        print(f"  Функции: на проде не записаны, после переноса все с переключателем будут выключены. Здесь включено: {names(here)}.")
-        on_prod and print(f"  Плагин там уже работал — сначала записать, что включено: wp option update {match[1]}_modules_on '[…]' --format=json")
+        # Before 0.9.9 of the skill functions without a list were on, the new code turns them off.
+        old = on_prod and prod.shell(f"grep -q _modules_on {path}/includes/modules.php && echo new || echo old").strip() == "old"
+        print(f"  Функции: на проде {'не записаны, после переноса все с переключателем будут выключены' if old else 'всё выключено'}. Здесь включено: {names(here)}.")
+        old and print(f"  Плагин там уже работал — сначала записать, что включено: wp option update {match[1]}_modules_on '[…]' --format=json")
     elif there[0] is False:
         print(f"  Функции: на проде останутся как сейчас, выключено: {names(there[1])}. Здесь включено: {names(here)}.")
     elif sorted(there[0]) != sorted(here or []):
