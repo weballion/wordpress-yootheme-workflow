@@ -1,7 +1,8 @@
 <?php
 /**
  * Read-only survey of an existing site, printed as Markdown: versions, theme, plugins, content types,
- * pages, YOOtheme templates, menus, fields, shop. No option values with keys, no emails, no names of users.
+ * pages, YOOtheme templates, menus, fields, shop, code in uploads, logins of administrators.
+ * No option values with keys, no emails, no other users.
  *
  * Usage (from the WordPress root): wp eval-file <skill>/scripts/site-survey.php
  */
@@ -33,6 +34,46 @@ function survey_list( array $lines, int $limit = 100 ): void {
  */
 function survey_has_layout( string $content ): bool {
 	return str_contains( $content, '<!-- {"' ) && str_contains( $content, '"type":"layout"' );
+}
+
+/**
+ * Whether a PHP file holds nothing but comments, like the usual index.php.
+ */
+function survey_is_blank_php( string $path ): bool {
+	foreach ( token_get_all( (string) file_get_contents( $path ) ) as $token ) {
+		$blank = is_array( $token ) && ( in_array( $token[0], [ T_OPEN_TAG, T_CLOSE_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ], true ) || '' === trim( $token[1] ) );
+		if ( ! $blank ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * PHP files in uploads, except blank index.php: path, size, date.
+ */
+function survey_uploads_code(): array {
+	$root  = wp_get_upload_dir()['basedir'];
+	$lines = [];
+	if ( ! is_dir( $root ) ) {
+		return $lines;
+	}
+	$files = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ),
+		RecursiveIteratorIterator::LEAVES_ONLY,
+		RecursiveIteratorIterator::CATCH_GET_CHILD
+	);
+	foreach ( $files as $file ) {
+		if ( ! preg_match( '/\.(php\d?|phtml|pht|phar)(\.|$)/i', $file->getFilename() ) || ! $file->isFile() ) {
+			continue;
+		}
+		if ( 'index.php' === $file->getFilename() && survey_is_blank_php( $file->getPathname() ) ) {
+			continue;
+		}
+		$lines[] = '`uploads' . substr( $file->getPathname(), strlen( $root ) ) . '`, ' . size_format( $file->getSize() ) . ', ' . gmdate( 'Y-m-d', $file->getMTime() );
+	}
+	sort( $lines );
+	return $lines;
 }
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -70,7 +111,7 @@ foreach ( get_plugins() as $file => $plugin ) {
 	$lines[] = "{$plugin['Name']} {$plugin['Version']} (`" . dirname( $file ) . '`, ' . wp_strip_all_tags( $plugin['Author'] ) . ")$state";
 }
 foreach ( get_mu_plugins() as $file => $plugin ) {
-	$lines[] = "mu-plugin: `$file`";
+	$lines[] = "mu-plugin: `$file`, " . ( $plugin['Name'] === $file ? 'названия нет' : $plugin['Name'] ) . ', ' . ( wp_strip_all_tags( $plugin['Author'] ) ?: 'автор не указан' );
 }
 survey_list( $lines );
 
@@ -106,7 +147,7 @@ $yootheme = json_decode( (string) get_option( 'yootheme' ), true ) ?: [];
 $lines    = [];
 foreach ( $yootheme['templates'] ?? [] as $id => $template ) {
 	$off     = 'disabled' === ( $template['status'] ?? '' ) ? ' — выключен' : '';
-	$lines[] = ( $template['name'] ?? $id ) . " (`$id`): {$template['type']}" . ( empty( $template['query'] ) ? '' : ', с условием' ) . $off;
+	$lines[] = ( $template['name'] ?? $id ) . " (`$id`): " . ( $template['type'] ?? 'тип не указан' ) . ( empty( $template['query'] ) ? '' : ', с условием' ) . $off;
 }
 survey_list( $lines );
 
@@ -152,3 +193,12 @@ survey_list( [
 	'Задач cron: ' . count( $cron ) . ', просрочены больше часа: ' . ( implode( ', ', array_keys( array_filter( $cron, fn( $late ) => $late > HOUR_IN_SECONDS ) ) ) ?: 'нет' ),
 	'Пользователи по ролям: ' . implode( ', ', array_map( fn( $r, $n ) => "$r $n", array_keys( $roles ), $roles ) ),
 ] );
+
+survey_title( 'PHP-файлы в uploads' );
+survey_list( survey_uploads_code(), 50 );
+
+survey_title( 'Администраторы' );
+survey_list( array_map(
+	fn( $user ) => "`{$user->user_login}`, с " . substr( $user->user_registered, 0, 10 ),
+	get_users( [ 'role' => 'administrator', 'orderby' => 'registered' ] )
+) );
