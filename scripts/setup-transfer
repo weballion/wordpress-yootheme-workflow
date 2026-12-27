@@ -1,16 +1,18 @@
 #!/usr/bin/env -S uv run --no-project python -IB
 """Set up the transfer to prod for this site: checks the connection, read-only, and writes .claude/transfer.conf
-and, if there is none, wp-cli.yml with the @prod alias.
+and the @prod alias in wp-cli.yml.
 
 Usage, from the WordPress root: <skill>/scripts/setup-transfer <Host from ~/.ssh/config> <site folder on the server> [<WP-CLI command there>]
 """
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import CONFIG, ROOT, Prod, answer, fail, local_wp, php_answer  # noqa: E402
+from transfer import CONFIG, ROOT, STATE, Prod, answer, config, fail, local_wp, php_answer  # noqa: E402
 
 ALIAS = ROOT / "wp-cli.yml"
 INFO = php_answer('[ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ]')
@@ -31,28 +33,56 @@ def main():
     if there["home"] == here["home"]:
         fail(f"у обоих сайтов один адрес {here['home']}: это не прод")
 
+    old = config() if CONFIG.is_file() else None
+    same = old and (old.ssh, old.root) == (prod.ssh, prod.root)
     clear = f"{wp} cache-enabler clear" if there["cache"] else ""
+    clear = old.clear_cache or clear if same else clear  # A command written by hand stays.
     CONFIG.parent.mkdir(exist_ok=True)
     CONFIG.write_text(f"# Transfer to prod: scripts push-code, push-page and push-yootheme. No keys or passwords here.\nssh={prod.ssh}\nroot={prod.root}\nwp={wp}\nclear_cache={clear}\n")
     print(f"Прод: {there['home']}, WordPress {there['wp']}, PHP {there['php']}")
     print(f"Локально: {here['home']}, WordPress {here['wp']}, PHP {here['php']}")
     print("Сброс кэша страниц:", clear or "команды нет; есть кэш — вписать её в clear_cache")
     print(f"Записано: {CONFIG.relative_to(ROOT)}. На сервере ничего не изменено.")
+    if old and not same:
+        forget_old_prod()
     write_alias(prod)
 
 
 def write_alias(prod):
-    """Create wp-cli.yml with the @prod alias; an existing file stays as it is."""
-    text = f"@prod:\n  ssh: {prod.ssh}{prod.root}\n"
-    if ALIAS.exists():
-        print("wp-cli.yml уже есть, не изменён." + ("" if "@prod" in ALIAS.read_text() else " Для команд wp @prod добавить в него:\n" + text))
-    elif prod.wp_command != "wp":
-        print("wp-cli.yml не создан: на сервере другая команда WP-CLI, wp @prod с ней не работает.")
-    else:
-        ALIAS.write_text(text)
-        print("Создан wp-cli.yml: команды wp @prod … идут на прод.")
-    if ALIAS.exists() and subprocess.run(["git", "check-ignore", "-q", ALIAS.name], cwd=ROOT, stderr=subprocess.DEVNULL).returncode == 1:
-        print("Внимание: git не пропускает wp-cli.yml, добавить в .gitignore строку /wp-cli.yml")
+    """Point @prod in wp-cli.yml to the same site as the transfer. A file with other content is never changed."""
+    new = f"{prod.ssh}{prod.root}"
+    text = ALIAS.read_text() if ALIAS.exists() else ""
+    block = re.search(r"^@prod:[^\n]*\n((?:[ \t]+[^\n]*(?:\n|$))*)", text, re.M)
+    ssh = block and re.search(r"^\s+ssh:\s*(.+?)\s*$", block[1], re.M)
+    old = ssh[1].strip("'\"") if ssh else ""
+    ours = re.fullmatch(r"@prod:\n  ssh: \S+\n?", text)
 
+    if prod.wp_command != "wp":
+        if ours:
+            ALIAS.unlink()
+            print(f"wp-cli.yml удалён, @prod вёл на {old}.")
+        elif block:
+            print(f"Внимание: @prod в wp-cli.yml ведёт на {old or 'другое подключение'}. Не пользоваться им для этого прода, убрать из файла.")
+        print("Команды wp @prod недоступны: на сервере другая команда WP-CLI.")
+    elif block and old == new:
+        print("wp-cli.yml: @prod уже настроен на этот сервер.")
+    elif not text or ours:
+        ALIAS.write_text(f"@prod:\n  ssh: {new}\n")
+        print(f"wp-cli.yml, @prod: {old} -> {new}" if old else "Создан wp-cli.yml: команды wp @prod … идут на прод.")
+    elif block:
+        print(f"Внимание: wp @prod идёт на другой сервер: {old or 'адрес не распознан'}. В wp-cli.yml есть своё, файл не изменён; заменить в @prod строку:\n  ssh: {new}")
+    else:
+        print(f"В wp-cli.yml нет @prod, файл не изменён. Для команд wp @prod добавить:\n@prod:\n  ssh: {new}")
+
+    if ALIAS.exists() and subprocess.run(["git", "check-ignore", "-q", ALIAS.name], cwd=ROOT, stderr=subprocess.DEVNULL).returncode == 1:
+        print("Внимание: wp-cli.yml попадёт в git. Добавить в .gitignore строку /wp-cli.yml")
+
+
+def forget_old_prod():
+    """Put the marks of the last transfers aside: they belong to another prod."""
+    if STATE.is_file():
+        backup = STATE.with_name(f"transfer-state-{time.strftime('%Y%m%d-%H%M%S')}.json")
+        STATE.rename(backup)
+        print(f"Сервер сменился: отметки прежних переносов убраны в {backup.relative_to(ROOT)}")
 
 main()
