@@ -1,6 +1,6 @@
 <?php
 /**
- * Page of the project in the admin menu, everything on one page: numbers, current settings, modules, checklist.
+ * Page of the project in the admin menu, everything on one page: current settings, modules, checklist.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -23,11 +23,6 @@ function site_project_page(): void {
 	?>
 	<div class="wrap site-dash">
 		<h1>Site Project <small>версия <?php echo esc_html( get_plugin_data( SITE_PROJECT_DIR . '/site-project-core.php', false, false )['Version'] ); ?></small></h1>
-		<div class="site-dash__kpis">
-			<?php foreach ( site_checklist_numbers() as $label => $number ) : ?>
-				<a class="site-dash__kpi" href="#checklist"><b><?php echo esc_html( $number ); ?></b><?php echo esc_html( $label ); ?></a>
-			<?php endforeach; ?>
-		</div>
 		<?php site_project_settings_card(); ?>
 		<?php site_project_modules_cards(); ?>
 		<?php site_checklist_card(); ?>

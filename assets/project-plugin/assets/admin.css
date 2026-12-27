@@ -5,11 +5,6 @@
 .site-dash h1 small { margin-left: 6px; color: #646970; font-size: 13px; }
 .site-dash details > summary { cursor: pointer; }
 
-.site-dash__kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
-.site-dash__kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; color: #50575e; text-decoration: none; }
-.site-dash__kpi:hover { border-color: #2271b1; }
-.site-dash__kpi b { color: #1d2327; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-
 .site-dash__card { padding: 16px 20px; margin-bottom: 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; }
 .site-dash__card > p { margin: 0 0 8px; }
 .site-dash__card > h2 { margin: 0 0 12px; font-size: 16px; }

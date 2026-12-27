@@ -22,18 +22,6 @@ function site_checklist_badge(): string {
 }
 
 /**
- * Numbers for the top of the page: [ label => number ].
- */
-function site_checklist_numbers(): array {
-	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
-	$open  = site_checklist_open();
-	return ( $open ? [ 'Задачи' => $open ] : [] ) + [
-		'Рекомендации' => ( $count['advice'] ?? 0 ) + count( site_checklist_plugins_off() ),
-		'Выполнено'    => $count['done'] ?? 0,
-	];
-}
-
-/**
  * Whether a task needs nothing more.
  */
 function site_checklist_is_closed( array $task ): bool {
