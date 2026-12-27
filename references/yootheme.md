@@ -157,6 +157,33 @@ function site_project_preload_hero( string $html ): string {
 
 `site_project` заменить префиксом проекта. Проверить: в HTML один такой `<link>`; в сети фото скачано один раз и раньше остальных; LCP на телефоне до и после, итог — в чек-лист. Главное фото — не фон, а элемент «Изображение»: код не нужен, включить у элемента раннюю загрузку.
 
+### Лёгкие фото карточек на телефоне
+
+YOOtheme пишет в `sizes` ширину экрана, поэтому для карточки в две колонки телефон берёт слишком большой файл. Код для `functions.php` дочерней темы меняет `sizes` у колонок шаблонов и каруселей с классом `site-card`; класс задать в билдере, «Дополнительно» → Class:
+
+```php
+/**
+ * Real width of the photo in a card: two cards in a row, four from 960px. Change together with the grid.
+ */
+const SITE_PROJECT_CARD_SIZES = '(min-width: 1680px) 390px, (min-width: 960px) calc(25vw - 30px), calc(50vw - 20px)';
+
+add_action( 'after_setup_theme', function () {
+	if ( ! function_exists( 'YOOtheme\app' ) ) {
+		return;
+	}
+	YOOtheme\app()->extend( YOOtheme\View::class, function ( YOOtheme\View $view ) {
+		$view->addLoader( function ( $name, $parameters, $next ) {
+			$html = $next( $name, $parameters );
+			return preg_match( '/\bsite-card\b/', $parameters['props']['class'] ?? '' )
+				? preg_replace( '/ sizes="\(min-width: \d+px\) \d+px"/', ' sizes="' . SITE_PROJECT_CARD_SIZES . '"', $html )
+				: $html;
+		}, '*/elements/{column/templates/template,panel-slider/template}.php' );
+	} );
+}, 20 );
+```
+
+Ширину посчитать по сетке сайта, `SITE_PROJECT` заменить префиксом. Карточки в другом элементе (Grid, Gallery) — добавить его шаблон в список путей. После обновления YOOtheme проверить: путь шаблонов и вид `sizes` могут измениться. Проверка: в HTML у фото карточки новый `sizes`, на телефоне скачивается файл в 2–3 раза шире карточки, а не экрана.
+
 ## 10. Обновление темы
 
 1. Прочитать `CHANGELOG.md` новой версии.

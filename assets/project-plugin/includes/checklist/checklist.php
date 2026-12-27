@@ -3,7 +3,7 @@
  * Checklist module: work before and after launch, recommendations. Tasks are added with WP-CLI; the journal of decisions is a file, not here.
  * The same on every site: comes from the skill and is updated by replacing this folder. Data stays in the database.
  *
- * Version: 1.7.0
+ * Version: 1.7.1
  */
 
 defined( 'ABSPATH' ) || exit;
