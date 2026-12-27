@@ -85,6 +85,7 @@ wordpress-yootheme-workflow/
 │   ├── solutions.md         готовые решения
 │   ├── multilingual.md      несколько языков
 │   ├── hosting.md           запросы администратору хостинга
+│   ├── cache.md             кэш страниц и Redis
 │   ├── yootheme.md          билдер, шаблоны, стиль
 │   ├── woocommerce.md       магазин и каталог
 │   ├── airtable.md          данные из таблицы

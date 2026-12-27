@@ -43,5 +43,7 @@ function site_project_settings_card(): void {
 	foreach ( site_project_settings() as $name => [ $value, $where ] ) {
 		printf( '<tr><td>%s<small>%s</small></td><td><b>%s</b></td></tr>', esc_html( $name ), esc_html( $where ), esc_html( $value ) );
 	}
-	echo '</table></div>';
+	echo '</table>';
+	site_project_caches_block();
+	echo '</div>';
 }

@@ -18,7 +18,6 @@ const SITE_CHECKLIST_PLUGINS = [
 	'Yoast Duplicate Post' => [ 'Копия страницы вместе с макетом: новую удобно делать из готовой.', [ 'duplicate-post' ] ],
 	'Classic Editor'       => [ 'Простой редактор вместо блочного: страницы собирает YOOtheme.', [ 'classic-editor' ] ],
 	'Simple History'       => [ 'Журнал: кто и что изменил или удалил.', [ 'simple-history' ] ],
-	'Cache Enabler'        => [ 'Кэш страниц: сайт отвечает заметно быстрее. Включать перед запуском, при разработке мешает.', [ 'cache-enabler' ] ],
 	'WooCommerce'          => [ 'Товары, фильтр, корзина и заказы. Только для магазина или каталога.', [ 'woocommerce' ] ],
 ];
 
