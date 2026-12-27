@@ -1,6 +1,7 @@
 # Secrets and environment
 /wp-config.php
 /local-xdebuginfo.php
+/wp-cli.yml
 .env
 
 # Documents and settings of Claude stay on this computer

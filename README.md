@@ -104,7 +104,6 @@ wordpress-yootheme-workflow/
 │   ├── data-model.md        как хранить данные
 │   ├── setup.md             настройка новой установки
 │   ├── plugins.md           настройки плагинов
-│   ├── solutions.md         готовые решения
 │   ├── multilingual.md      несколько языков
 │   ├── hosting.md           запросы администратору хостинга
 │   ├── cache.md             кэш страниц и Redis

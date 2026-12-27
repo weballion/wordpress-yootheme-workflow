@@ -56,7 +56,7 @@
 | 10 версий страницы | `wp config set WP_POST_REVISIONS 10 --raw`. Проверить: `wp eval 'echo json_encode( WP_POST_REVISIONS );'` — `true` значит «без ограничения». Не `wp config get`: пока константы нет в файле, он завершается ошибкой |
 | название | `wp option update blogname '<название>'` |
 | время и дата | `wp option update timezone_string 'Europe/Berlin'`, `wp option update date_format 'd.m.Y'` (или `'j F Y'`), `wp option update time_format 'H:i'`; проверить `wp eval 'echo wp_date( "d.m.Y H:i" );'` |
-| комментарии | модуль `comments`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |
+| комментарии | модуль `comments`; плагина проекта нет — `wp option update default_comment_status closed` и `wp option update default_ping_status closed` (только новые записи), у имеющихся — `wp post update <ID …> --comment_status=closed`; удалить имеющиеся, только на новом сайте: `wp comment list --field=ID`, затем `wp comment delete <ID …> --force` |
 | дефолтные темы | `wp theme delete <имя> …`, только названные в карточке; вернуть — `wp theme install <имя>` |
 | дефолтные плагины | `wp plugin delete akismet hello`, только неактивные |
 | плагины | `wp plugin install <slug> … --activate`: `contact-form-7`, `flamingo`, `woocommerce`, `seo-by-rank-math`, `cyr2lat`, `advanced-custom-fields`, `duplicate-post`, `classic-editor`, `simple-history` |
@@ -159,7 +159,7 @@ Host <slug>-prod
 ~/.claude/skills/wordpress-yootheme-workflow/scripts/setup-transfer <имя подключения> <папка сайта на сервере>
 ```
 
-Команда проверяет сервер, ничего не меняя, и записывает `.claude/transfer.conf`: подключение, папка, сброс кэша; паролей и адреса сервера в нём нет. Адрес прода из её ответа записать в `CLAUDE.md`. Команды: `push-code`, `push-page`, `push-yootheme`, обратно — `pull-page`, `pull-yootheme`. В `CLAUDE.md` — строка «Перенос» и команды. Сервера или WordPress на нём ещё нет — записать там «не настроен» и настроить, когда они появятся; задачу в чек-лист не добавлять.
+Команда проверяет сервер, ничего не меняя, и записывает `.claude/transfer.conf`: подключение, папка, сброс кэша; паролей и адреса сервера в нём нет. Рядом создаёт `wp-cli.yml` с подключением `@prod` для команд `wp @prod …`; имеющийся файл не трогает. Адрес прода из её ответа записать в `CLAUDE.md`. Команды: `push-code`, `push-page`, `push-yootheme`, обратно — `pull-page`, `pull-yootheme`. В `CLAUDE.md` — строка «Перенос» и команды. Сервера или WordPress на нём ещё нет — записать там «не настроен» и настроить, когда они появятся; задачу в чек-лист не добавлять.
 
 **«Нет»:** `transfer.conf` не создавать, в `CLAUDE.md` записать отказ и не спрашивать снова.
 

@@ -1,15 +1,18 @@
 #!/usr/bin/env -S uv run --no-project python -IB
-"""Set up the transfer to prod for this site: checks the connection, read-only, and writes .claude/transfer.conf.
+"""Set up the transfer to prod for this site: checks the connection, read-only, and writes .claude/transfer.conf
+and, if there is none, wp-cli.yml with the @prod alias.
 
 Usage, from the WordPress root: <skill>/scripts/setup-transfer <Host from ~/.ssh/config> <site folder on the server> [<WP-CLI command there>]
 """
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from transfer import CONFIG, ROOT, Prod, answer, fail, local_wp, php_answer  # noqa: E402
 
+ALIAS = ROOT / "wp-cli.yml"
 INFO = php_answer('[ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ]')
 
 
@@ -35,6 +38,21 @@ def main():
     print(f"Локально: {here['home']}, WordPress {here['wp']}, PHP {here['php']}")
     print("Сброс кэша страниц:", clear or "команды нет; есть кэш — вписать её в clear_cache")
     print(f"Записано: {CONFIG.relative_to(ROOT)}. На сервере ничего не изменено.")
+    write_alias(prod)
+
+
+def write_alias(prod):
+    """Create wp-cli.yml with the @prod alias; an existing file stays as it is."""
+    text = f"@prod:\n  ssh: {prod.ssh}{prod.root}\n"
+    if ALIAS.exists():
+        print("wp-cli.yml уже есть, не изменён." + ("" if "@prod" in ALIAS.read_text() else " Для команд wp @prod добавить в него:\n" + text))
+    elif prod.wp_command != "wp":
+        print("wp-cli.yml не создан: на сервере другая команда WP-CLI, wp @prod с ней не работает.")
+    else:
+        ALIAS.write_text(text)
+        print("Создан wp-cli.yml: команды wp @prod … идут на прод.")
+    if ALIAS.exists() and subprocess.run(["git", "check-ignore", "-q", ALIAS.name], cwd=ROOT, stderr=subprocess.DEVNULL).returncode == 1:
+        print("Внимание: git не пропускает wp-cli.yml, добавить в .gitignore строку /wp-cli.yml")
 
 
 main()
