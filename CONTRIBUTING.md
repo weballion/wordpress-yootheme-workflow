@@ -17,6 +17,7 @@
 | вопросы опроса | `references/quiz.md`; что делать с ответом — `references/start.md` |
 | общие правила в `assets/CLAUDE.md` | номер в метке `yootheme-workflow rules`: по нему на сайтах предложат обновление |
 | код в `assets/project-plugin/includes/checklist/` | `Version` в `checklist.php`: без этого коммит не пройдёт, а сайты не узнают об обновлении |
+| функции чек-листа, которые вызывает `includes/admin-page.php` | не удалять и не переименовывать: на сайтах папку чек-листа меняют отдельно от страницы. Пришлось — поднять границу версии в `references/checklist-plugin.md`, «Связь скила и плагина» |
 | рекомендации | `checklists/recommendations.md`: польза, «Решение: …», «Проверка: …» одной строкой; без названия сайта, с которого взято решение |
 | статусы, метки или разделы чек-листа | `checklists/`, `references/checklist-plugin.md` и команды в них |
 
