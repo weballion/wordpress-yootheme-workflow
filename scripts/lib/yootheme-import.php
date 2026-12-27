@@ -1,6 +1,6 @@
 <?php
 /**
- * Write templates, settings or one menu on prod from $transfer_data: kind, values (name => JSON with references), md5 (of
+ * Write templates, settings or one menu from $transfer_data: kind, where (words for this site), values (name => JSON with references), md5 (of
  * the storage the plan was made for), after (template before the new one), dry (only check that everything named exists). Runs after yootheme-refs.php.
  */
 
@@ -9,13 +9,13 @@ $values   = array_map( 'json_decode', $transfer_data['values'] );
 $mods_key = 'theme_mods_' . get_stylesheet();
 $mods     = (array) get_option( $mods_key, [] );
 $stored   = 'template' === $kind ? (string) get_option( 'yootheme' ) : $mods['config'] ?? '';
-md5( $stored ) === $transfer_data['md5'] || WP_CLI::error( 'Настройки YOOtheme на проде изменились после сравнения.' );
+md5( $stored ) === $transfer_data['md5'] || WP_CLI::error( 'Настройки YOOtheme изменились после сравнения.' );
 $data = json_decode( $stored ) ?? new stdClass();
 
-/** Stop before anything is written if the value names something that prod does not have, or if this is only a check. */
-function transfer_require( array $missing, bool $dry, array $marks ): void {
-	$missing && WP_CLI::error( 'На проде нет: ' . implode( ', ', $missing ) . '. Сначала перенести или создать это.' );
-	if ( $dry ) {
+/** Stop before anything is written if the value names something that this site does not have, or if this is only a check. */
+function transfer_require( array $missing, array $data, array $marks ): void {
+	$missing && WP_CLI::error( 'Не хватает (' . $data['where'] . '): ' . implode( ', ', $missing ) . '. Сначала перенести или создать это.' );
+	if ( $data['dry'] ) {
 		echo $marks[0], '"ok"', $marks[1];
 		exit;
 	}
@@ -101,7 +101,7 @@ if ( 'menu' === $kind ) {
 		transfer_in( $item->yootheme, $missing );
 	}
 	// Links of the menu to itself are resolved below, when its items are there.
-	transfer_require( array_filter( $missing, fn( $ref ) => "@menu:$slug" !== $ref && ! str_starts_with( $ref, "@item:$slug#" ) ), $transfer_data['dry'], $transfer_marks );
+	transfer_require( array_filter( $missing, fn( $ref ) => "@menu:$slug" !== $ref && ! str_starts_with( $ref, "@item:$slug#" ) ), $transfer_data, $transfer_marks );
 
 	kses_remove_filters();
 	$menu    = transfer_menu( $slug );
@@ -144,7 +144,7 @@ if ( 'menu' === $kind ) {
 			$data->$name = $value;
 		}
 	}
-	transfer_require( $missing, $transfer_data['dry'], $transfer_marks );
+	transfer_require( $missing, $transfer_data, $transfer_marks );
 }
 
 $json = json_encode( $data, JSON_UNESCAPED_SLASHES ); // As YOOtheme itself writes it.

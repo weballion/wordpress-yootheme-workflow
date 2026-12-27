@@ -1,11 +1,11 @@
-"""Layouts of YOOtheme for push-page and push-yootheme: pictures, IDs of the site, differences."""
+"""Layouts of YOOtheme: pictures, IDs of the site, differences."""
 import difflib
 import hashlib
 import json
 import re
 import urllib.parse
 
-from transfer import ROOT, local_left
+from transfer import ROOT
 
 UPLOADS = "wp-content/uploads/"
 NEW = "новый"
@@ -27,16 +27,14 @@ def strings(value):
 
 
 def pictures(value):
-    """Files of uploads/ named in a layout or text: (existing here, missing here)."""
+    """Files of uploads/ named in a layout or text."""
     found = set()
     for text in strings(value):
         if text.startswith(UPLOADS):
             found.add(text.partition("?")[0].partition("#")[0])
         else:
             found |= {urllib.parse.unquote(p) for p in re.findall(UPLOADS + r"[^\"'\s)<>?#]+", text)}
-    found = {p for p in found if ".." not in p and not p.startswith(UPLOADS + "yootheme/cache/")}
-    here = {p for p in found if (ROOT / p).is_file()}
-    return sorted(here), sorted(found - here)
+    return sorted(p for p in found if ".." not in p and "\n" not in p and not p.startswith(UPLOADS + "yootheme/cache/"))
 
 
 def has_number(value):
@@ -67,45 +65,15 @@ def site_ids(value, name=""):
         yield from re.findall(r"\[[\w-]+ [^\]]*\bid=[^\]]+\]", value)
 
 
-def files_to_copy(prod, files):
-    """Files that differ on prod: {path: "новый" or what it replaces}. Prints them."""
-    copied = {}
-    for line in prod.rsync(["-lcRn"], "./", prod.path(), files) if files else []:
-        if line.startswith("<f"):
-            flags, _, name = line.partition(" ")
-            copied[name.strip()] = NEW if "+++" in flags else "ЗАМЕНИТ другой файл на проде"
-    print(f"Картинки: упомянуто {len(files)}, скопировать {len(copied)}")
-    for name, what in copied.items():
-        print(f"  {name}: {what}")
-    return copied
-
-
-def warn(texts, value, missing, here, there):
-    """Print what the transfer leaves for a person to check: local addresses, lost files, IDs."""
-    for place in dict.fromkeys(p for text in texts for p in local_left(text, here, there)):
-        print(f"Внимание: остался адрес локального сайта: …{place}…")
-    for name in missing:
-        print(f"Внимание: нет файла {name}")
-    for item in dict.fromkeys(site_ids(value)):
-        print(f"Внимание: ID этого сайта, на проде он может быть другим: {item[:160]}")
-
-
 def fingerprints(files):
     """md5 of local files."""
     return {f: hashlib.md5((ROOT / f).read_bytes()).hexdigest() for f in files}
 
 
-def keep_replaced(prod, backup, copied):
-    """Save the prod versions of the files that will be replaced."""
-    replaced = [f for f, what in copied.items() if what != NEW]
-    if replaced:
-        prod.rsync(["-lR"], prod.path(), f"{backup.relative_to(ROOT)}/", replaced)
-
-
-def show_diff(old, new):
+def show_diff(old, new, old_name, new_name):
     """Print differences of two values as lines of JSON, the first 60; returns whether there are any."""
     a, b = ((v if isinstance(v, str) else json.dumps(v, indent=1, ensure_ascii=False)).splitlines() for v in (old, new))
-    lines = list(difflib.unified_diff(a, b, "прод", "здесь", lineterm="", n=1))
+    lines = list(difflib.unified_diff(a, b, old_name, new_name, lineterm="", n=1))
     for line in lines[:60]:
         print("  " + line[:200])
     if len(lines) > 60:

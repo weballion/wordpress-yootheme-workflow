@@ -1,0 +1,18 @@
+#!/usr/bin/env -S uv run --no-project python -IB
+"""Pull pages with their YOOtheme layouts and pictures from prod to the local site. Without --apply only shows the differences.
+
+Usage, from the WordPress root: <skill>/scripts/pull-page [<slug or parent/child> ...] [--over-local] [--apply <code>]
+  (nothing)            list all pages and what differs
+  restore <page.json>  the version of the local site saved before an exchange
+  <code>               printed with the differences; stops working when anything changes on either site
+  --over-local         replace pages that were edited on the local site after the last exchange
+
+Pages are found by their path. Prod is only read. The replaced version is kept in .claude/backups/.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from exchange import exchange  # noqa: E402
+
+exchange("page", pull=True, usage=__doc__)

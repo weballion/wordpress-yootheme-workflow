@@ -132,7 +132,7 @@ Host <slug>-prod
 ~/.claude/skills/wordpress-yootheme-workflow/scripts/setup-transfer <имя подключения> <папка сайта на сервере>
 ```
 
-Команда проверяет сервер, ничего не меняя, и записывает `.claude/transfer.conf`: подключение, папка, сброс кэша; паролей и адреса сервера в нём нет. Адрес прода из её ответа записать в `CLAUDE.md`. Команды: `push-code`, `push-page`, `push-yootheme`. В чек-лист — раздел «Перенос» из [checklists/setup.md](../checklists/setup.md), в `CLAUDE.md` — строка «Перенос» и команды. Сервера или WordPress на нём ещё нет — только задача в чек-листе.
+Команда проверяет сервер, ничего не меняя, и записывает `.claude/transfer.conf`: подключение, папка, сброс кэша; паролей и адреса сервера в нём нет. Адрес прода из её ответа записать в `CLAUDE.md`. Команды: `push-code`, `push-page`, `push-yootheme`, обратно — `pull-page`, `pull-yootheme`. В чек-лист — раздел «Перенос» из [checklists/setup.md](../checklists/setup.md), в `CLAUDE.md` — строка «Перенос» и команды. Сервера или WordPress на нём ещё нет — только задача в чек-листе.
 
 **«Нет»:** раздел «Перенос» в чек-лист не добавлять, `transfer.conf` не создавать, в `CLAUDE.md` записать отказ и не спрашивать снова.
 

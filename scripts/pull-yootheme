@@ -1,0 +1,22 @@
+#!/usr/bin/env -S uv run --no-project python -IB
+"""Pull YOOtheme templates, customizer settings and menus from prod to the local site. Without --apply only shows the differences.
+
+Usage, from the WordPress root: <skill>/scripts/pull-yootheme [<what>] [--over-local] [--apply <code>]
+  (nothing)                list everything and what differs
+  template <ID or name>    one template of the builder
+  settings <key> ...       named keys of the customizer
+  menu <slug or name>      one menu: items, their settings, locations
+  restore <yootheme.json>  the version of the local site saved before an exchange
+  <code>                   printed with the differences; stops working when anything changes on either site
+  --over-local             replace what was edited on the local site after the last exchange
+
+IDs of terms, pages, menus and menu items are found by slug. Nothing else on the local site changes, nothing is deleted except items
+missing in the written menu. Prod is only read.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from exchange import exchange  # noqa: E402
+
+exchange("yootheme", pull=True, usage=__doc__)

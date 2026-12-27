@@ -91,6 +91,7 @@
 | WP-CLI, из папки сайта | `~/.claude/skills/wordpress-yootheme-workflow/scripts/wp <команда>` |
 | Что есть и чего нет | `~/.claude/skills/wordpress-yootheme-workflow/scripts/look` |
 | Перенос кода, страниц, шаблонов, настроек и меню, если настроен: сначала отличия, `--apply` после согласия | `~/.claude/skills/wordpress-yootheme-workflow/scripts/push-code <папка>`, `…/push-page <путь>`, `…/push-yootheme` |
+| Забрать страницы, шаблоны, настройки и меню с прода, прод только читается | `…/pull-page`, `…/pull-yootheme` |
 
 ## Особенности
 

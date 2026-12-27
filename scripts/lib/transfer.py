@@ -1,4 +1,4 @@
-"""Shared code of setup-transfer, push-code, push-page and push-yootheme: config of the site, calls to prod, plan codes, backups."""
+"""Shared code of setup-transfer and the push-… and pull-… commands: config of the site, calls to prod, plan codes, backups."""
 import base64
 import datetime
 import hashlib
@@ -108,27 +108,32 @@ def php(files, data):
     return f"<?php $transfer_data = json_decode( base64_decode( '{payload}' ), true ); {marks} ?>\n" + "\n?>\n".join((LIB / file).read_text() for file in files.split())
 
 
-def to_prod(text, here, there):
-    """Replace the address of the local site with the prod one: http, https or //, also with slashes escaped in JSON."""
-    host, *folders = here.partition("://")[2].split("/")
+def readdress(value, old_home, new_home):
+    """Copy of a value with one site address replaced by another in all strings: http, https or //, also with slashes escaped."""
+    if isinstance(value, dict):
+        return {key: readdress(item, old_home, new_home) for key, item in value.items()}
+    if isinstance(value, list):
+        return [readdress(item, old_home, new_home) for item in value]
+    if not isinstance(value, str):
+        return value
     slash = r"(?P=esc)/"
-    local = slash.join(map(re.escape, [host, *folders]))
-    pattern = rf"(?P<scheme>https?:|(?<![:\w\\/]))(?P<esc>\\*)/{slash}{local}(?![\w-]|:\d|\.\w)"
+    old = slash.join(map(re.escape, old_home.partition("://")[2].split("/")))
+    pattern = rf"(?P<scheme>https?:|(?<![:\w\\/]))(?P<esc>\\*)/{slash}{old}(?![\w-]|:\d|\.\w)"
 
     def address(match):
-        return (there if match["scheme"] else "//" + there.partition("://")[2]).replace("/", match["esc"] + "/")
+        return (new_home if match["scheme"] else "//" + new_home.partition("://")[2]).replace("/", match["esc"] + "/")
 
-    return re.sub(pattern, address, text, flags=re.I)
+    return re.sub(pattern, address, value, flags=re.I)
 
 
-def local_left(text, here, there):
-    """Places where the local address is still named, with some text around."""
-    here, there = (home.partition("://")[2] for home in (here, there))
-    if here.partition("/")[0] != there.partition("/")[0]:
-        here, there = here.partition("/")[0], there.partition("/")[0]
-    text = re.sub(re.escape(there), "…", text, flags=re.I)
+def address_left(text, old_home, new_home):
+    """Places where the old address is still named, with some text around; e-mails do not count."""
+    old, new = (home.partition("://")[2] for home in (old_home, new_home))
+    if old.partition("/")[0] != new.partition("/")[0]:
+        old, new = old.partition("/")[0], new.partition("/")[0]
+    text = re.sub(re.escape(new), "…", text, flags=re.I)
     return [text[max(0, m.start() - 40):m.end() + 40].replace("\n", " ")
-            for m in re.finditer(rf"(?:(?<![\w-])|(?<=%2F)){re.escape(here)}(?![\w-]|\.\w)", text, re.I)]
+            for m in re.finditer(rf"(?:(?<![\w@-])|(?<=%2F)){re.escape(old)}(?![\w-]|\.\w)", text, re.I)]
 
 
 def digest(value):
@@ -137,13 +142,13 @@ def digest(value):
 
 
 def arguments(usage):
-    """Command line: (names, plan code after --apply or None, whether --over-prod is given)."""
+    """Command line: (names, plan code after --apply or None, whether replacing newer edits is allowed)."""
     names, code, over = [], None, False
     args = iter(sys.argv[1:])
     for arg in args:
         if arg == "--apply":
             code = next(args, "")
-        elif arg == "--over-prod":
+        elif arg in ("--over-prod", "--over-local"):
             over = True
         elif arg.startswith("-"):
             sys.exit(usage)
@@ -152,20 +157,20 @@ def arguments(usage):
     return names, code, over
 
 
-def confirm(plan, code, command):
+def confirm(plan, code, command, where="на проде"):
     """True when `code` belongs to this very plan. Without a code show it, with another one stop: something has changed."""
     expected = digest(plan)
     if code is None:
-        print(f"\nНа проде ничего не изменено. После согласия: {command} --apply {expected}")
+        print(f"\n{where.capitalize()} ничего не изменено. После согласия: {command} --apply {expected}")
         return False
     if code != expected:
         fail("код не подходит: после показа отличий что-то изменилось здесь или на проде. Показать отличия заново.")
     return True
 
 
-def backup_folder():
-    """New folder for the prod version of what is about to be replaced; never gets into git."""
-    folder = BACKUPS / f"prod-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+def backup_folder(site="prod"):
+    """New folder for the version of a site that is about to be replaced; never gets into git."""
+    folder = BACKUPS / f"{site}-{datetime.datetime.now():%Y%m%d-%H%M%S}"
     folder.mkdir(parents=True)
     (BACKUPS / ".gitignore").write_text("*\n")
     return folder

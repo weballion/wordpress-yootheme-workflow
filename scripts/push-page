@@ -1,95 +1,18 @@
 #!/usr/bin/env -S uv run --no-project python -IB
-"""Push one page with its YOOtheme layout and pictures from the local site to prod. Without --apply only shows the differences.
+"""Push pages with their YOOtheme layouts and pictures from the local site to prod. Without --apply only shows the differences.
 
-Usage, from the WordPress root: <skill>/scripts/push-page <slug or parent/child> [--over-prod] [--apply <code>]
-  <code>       printed with the differences; stops working when anything changes on either site
-  --over-prod  replace a page that was edited on prod after the last transfer
+Usage, from the WordPress root: <skill>/scripts/push-page [<slug or parent/child> ...] [--over-prod] [--apply <code>]
+  (nothing)            list all pages and what differs
+  restore <page.json>  the version of prod saved before an exchange
+  <code>               printed with the differences; stops working when anything changes on either site
+  --over-prod          replace pages that were edited on prod after the last exchange
 
-The page is found by its path. The previous prod version is kept in .claude/backups/.
+Pages are found by their path. Nothing is deleted. The replaced version is kept in .claude/backups/.
 """
-import hashlib
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from layout import NEW, files_to_copy, fingerprints, keep_replaced, layout, pictures, show_diff, warn  # noqa: E402
-from transfer import ROOT, STATE, answer, arguments, backup_folder, check_site, config, confirm, digest, fail, local_wp, php, to_prod  # noqa: E402
+from exchange import exchange  # noqa: E402
 
-NAMES = {"title": "Заголовок", "status": "Статус", "excerpt": "Цитата", "order": "Порядок", "template": "Шаблон"}
-
-
-def show_layout(old, new):
-    """Print differences of two contents as lines of the layout."""
-    print("Макет:")
-    if not show_diff(layout(old) or old, layout(new) or new):
-        print("  отличается только запасной HTML")
-
-
-def main():
-    names, code, over = arguments(__doc__)
-    if len(names) != 1:
-        sys.exit(__doc__)
-    path = names[0].strip("/")
-    prod = config()
-    here = answer(local_wp(["eval-file", "-"], php("page-export.php", {"path": path})))
-    there = answer(prod.wp("eval-file -", php("page-export.php", {"path": path})))
-    page, old = here["page"], there["page"]
-    page or fail(f"здесь нет страницы {path}")
-    texts = ("title", "excerpt", "content")
-    page.update({key: to_prod(page[key], here["home"], there["home"]) for key in texts})
-
-    print(f"Страница {path} -> {there['home']}")
-    if old is None:
-        print(f"На проде её нет, будет создана. Статус: {page['status']}")
-    else:
-        for key, name in NAMES.items():
-            if old[key] != page[key]:
-                print(f"{name}: {old[key]!r} -> {page[key]!r}")
-        if old["content"] != page["content"]:
-            show_layout(old["content"], page["content"])
-
-    parts = layout(page["content"]) or page["content"]
-    files, missing = pictures(parts)
-    copied = files_to_copy(prod, files)
-    warn([page[key] for key in texts], parts, missing, here["home"], there["home"])
-    if here["info"]["image"]:
-        print("Внимание: «Изображение записи» не переносится, выбрать на проде.")
-    if here["info"]["seo"]:
-        print("Внимание: Title и Description не переносятся, заполнить на проде.")
-
-    if old == page and not copied:
-        print("\nПереносить нечего.")
-        return
-    state = json.loads(STATE.read_text()) if STATE.is_file() else {}
-    last = state.get(path)
-    if old and last and last != digest(old):
-        print(f"На проде страницу правили после последнего переноса, {there['info']['modified']}.")
-        over or fail("эти правки пропадут. Перенести их сюда или заменить намеренно — --over-prod.")
-    elif old and not last:
-        print(f"Этой командой страницу ещё не переносили. Изменена: на проде {there['info']['modified']}, здесь {here['info']['modified']}.")
-
-    if not confirm([page, old, copied, fingerprints(copied)], code, " ".join(["push-page", path, *(["--over-prod"] if over else [])])):
-        return
-
-    if old or set(copied.values()) - {NEW}:
-        backup = backup_folder()
-        (backup / "page.json").write_text(json.dumps({"path": path, "page": old}, ensure_ascii=False, indent=1))
-        keep_replaced(prod, backup, copied)
-        print(f"\nПрежняя версия с прода: {backup.relative_to(ROOT)}")
-    if copied:
-        prod.rsync(["-lcR"], "./", prod.path(), list(copied))
-    if old != page:
-        result = answer(prod.wp("eval-file -", php("page-import.php", {
-            "path": path, "page": page, "old_md5": hashlib.md5(old["content"].encode()).hexdigest() if old else ""})))
-        result == "ok" or fail(result)
-    saved = answer(prod.wp("eval-file -", php("page-export.php", {"path": path})))
-    state[path] = digest(saved["page"])
-    STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n")
-    print("Перенесено, отличий нет." if saved["page"] == page else "ОСТАЛИСЬ ОТЛИЧИЯ: показать их повторным запуском.")
-    prod.clear_page_cache()
-    if page["status"] == "publish":
-        check_site(saved["info"]["url"])
-
-
-main()
+exchange("page", pull=False, usage=__doc__)
