@@ -49,7 +49,7 @@ WP-CLI не найден — собрать то же из файлов и ад�
 
 ## 5. Составить чек-лист
 
-- Взять [checklists/setup.md](../checklists/setup.md) и [checklists/launch.md](../checklists/launch.md), убрать пункты не для этого типа. Чего не добавлять — [checklist-plugin.md](checklist-plugin.md), «Чего в чек-листе нет».
+- Взять [checklists/setup.md](../checklists/setup.md), убрать пункты не для этого типа. Чего не добавлять — [checklist-plugin.md](checklist-plugin.md), «Чего в чек-листе нет».
 - «Сделано» ставить только по проверке, рядом писать, чем подтверждено. Не проверено — остаётся открытым.
 - Найденные проблемы добавить отдельными задачами, сначала те, что мешают посетителям или безопасности.
 - Рекомендации взять из [checklists/recommendations.md](../checklists/recommendations.md): убрать уже сделанное и неподходящее.

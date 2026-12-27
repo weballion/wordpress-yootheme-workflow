@@ -94,7 +94,6 @@ wordpress-yootheme-workflow/
 │   └── transfer.md          перенос на прод
 ├── checklists/              списки работ
 │   ├── setup.md             основа
-│   ├── launch.md            запуск
 │   ├── opening.md           проверка перед открытием, без задач
 │   ├── update.md            обновление
 │   └── recommendations.md   рекомендации с пользой каждой
