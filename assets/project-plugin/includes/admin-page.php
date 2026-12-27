@@ -22,7 +22,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 function site_project_page(): void {
 	?>
 	<div class="wrap site-dash">
-		<h1>Site Project</h1>
+		<h1>Site Project <small>версия <?php echo esc_html( get_plugin_data( SITE_PROJECT_DIR . '/site-project-core.php', false, false )['Version'] ); ?></small></h1>
 		<div class="site-dash__kpis">
 			<?php foreach ( site_checklist_numbers() as $label => $number ) : ?>
 				<a class="site-dash__kpi" href="#checklist"><b><?php echo esc_html( $number ); ?></b><?php echo esc_html( $label ); ?></a>

@@ -38,8 +38,9 @@ function site_checklist_is_closed( array $task ): bool {
  * Card with both stages and the recommendations.
  */
 function site_checklist_card(): void {
+	site_checklist_script();
 	echo '<div class="site-dash__card" id="checklist"><h2>Чек-лист</h2>';
-	echo '<p class="site-dash__muted">Список ведёт Claude: закрывает задачи после работы и добавляет новые. Сделали что-то сами или задача не нужна — напишите ему.</p>';
+	echo '<p class="site-dash__muted">Под каждой задачей — готовый запрос: скопируйте его и вставьте в Claude Code. Claude выполнит работу и сам обновит список.</p>';
 	foreach ( SITE_CHECKLIST_STAGES as $stage => $label ) {
 		$sections = site_checklist_sections( $stage, false );
 		$total    = array_sum( array_map( 'count', $sections ) );
@@ -70,7 +71,8 @@ function site_checklist_section( string $name, array $tasks ): void {
 		esc_html( $name ?: 'Общее' ),
 		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', закрыто ' . count( $closed ) : '' ) : 'всё закрыто'
 	);
-	array_map( 'site_checklist_row', [ ...array_values( $open ), ...array_values( $closed ) ] );
+	$tasks = $open + $closed;
+	array_map( 'site_checklist_row', array_keys( $tasks ), $tasks );
 	echo '</ul></details>';
 }
 
@@ -82,9 +84,9 @@ function site_checklist_html( string $text ): string {
 }
 
 /**
- * One task: what, why, and how it ended.
+ * One task: what, why, how it ended, and the request for Claude.
  */
-function site_checklist_row( array $task ): void {
+function site_checklist_row( string $id, array $task ): void {
 	$status = SITE_CHECKLIST_STATUSES[ $task['status'] ];
 	$notes  = site_checklist_is_closed( $task )
 		? [ implode( ', ', array_filter( [ $status, $task['date'] ] ) ) . ( $task['result'] ? ': ' . $task['result'] : '' ) ]
@@ -99,5 +101,46 @@ function site_checklist_row( array $task ): void {
 	foreach ( array_filter( $notes ) as $note ) {
 		printf( '<p>%s</p>', site_checklist_html( $note ) );
 	}
+	$prompt = site_checklist_prompt( $id, $task );
+	printf(
+		'<div class="site-dash__prompt"><input type="text" readonly value="%1$s" title="%1$s" aria-label="Запрос для Claude" onfocus="this.select()"><button type="button" class="site-dash__copy" data-clipboard-text="%1$s" aria-label="Скопировать запрос" title="Скопировать запрос"><span class="dashicons dashicons-admin-page"></span></button></div>',
+		esc_attr( $prompt )
+	);
 	echo '</div></li>';
+}
+
+/**
+ * Ready request for Claude Code, made from the task, so every task has one. The ID lets Claude find it in the list.
+ */
+function site_checklist_prompt( string $id, array $task ): string {
+	$name = "«{$task['title']}» ($id)";
+	$why  = $task['note'] ? ' Зачем: ' . rtrim( $task['note'], '.' ) . '.' : '';
+	return match ( $task['status'] ) {
+		'open'    => "Выполни задачу из чек-листа сайта: $name.$why Сначала проверь, как сейчас, и коротко покажи, что сделаешь. Нужны мой выбор или доступ — спроси. После моего согласия выполни, проверь результат и закрой задачу с итогом.",
+		'waiting' => "Задача из чек-листа сайта ждёт ответа: $name." . ( $task['result'] ? " Чего ждём: {$task['result']}." : '' ) . ' Проверь, можно ли продолжить. Ответа нет — подготовь короткое напоминание.',
+		'advice'  => "Расскажи о рекомендации из чек-листа сайта: $name.$why Что это даст именно этому сайту, чего стоит и есть ли минусы? Соглашусь — выполни и обнови чек-лист.",
+		'done'    => "Проверь, что сделанное по чек-листу сайта всё ещё работает: $name. Ничего не меняй, покажи результат. Если сломалось — верни задачу в работу.",
+		default   => "Пересмотри отклонённую задачу из чек-листа сайта: $name. Нужна ли она сейчас? Если да, верни её в список и предложи, как сделать.",
+	};
+}
+
+/**
+ * Copying by clipboard.js from WordPress: the browser's own clipboard does not work on a local site without HTTPS.
+ */
+function site_checklist_script(): void {
+	wp_enqueue_script( 'clipboard' );
+	wp_enqueue_script( 'wp-a11y' );
+	wp_add_inline_script( 'clipboard', <<<'JS'
+		new ClipboardJS( '.site-dash__copy' ).on( 'success', ( { trigger } ) => {
+			const icon = trigger.firstElementChild;
+			icon.className = 'dashicons dashicons-yes';
+			trigger.title = 'Скопировано';
+			wp.a11y.speak( 'Запрос скопирован' );
+			setTimeout( () => {
+				icon.className = 'dashicons dashicons-admin-page';
+				trigger.title = 'Скопировать запрос';
+			}, 1500 );
+		} );
+		JS
+	);
 }
