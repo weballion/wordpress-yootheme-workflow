@@ -109,14 +109,12 @@ function site_checklist_is_advice( array $task ): bool {
 /**
  * Tasks grouped by section, those without a section first: [ section => [ id => task ] ].
  *
- * @param string    $stage  Stage, empty for both.
- * @param bool|null $advice Only recommendations, only the others, or null for all.
+ * @param string $stage Stage, empty for both.
  */
-function site_checklist_sections( string $stage, ?bool $advice = null ): array {
+function site_checklist_sections( string $stage = '' ): array {
 	$sections = [ '' => [] ];
 	foreach ( site_checklist_tasks() as $id => $task ) {
-		$is_advice = site_checklist_is_advice( $task );
-		if ( ( ! $stage || $stage === $task['stage'] ) && ( $advice ?? $is_advice ) === $is_advice ) {
+		if ( ! $stage || $stage === $task['stage'] ) {
 			$sections[ $task['section'] ][ $id ] = $task;
 		}
 	}
@@ -124,8 +122,8 @@ function site_checklist_sections( string $stage, ?bool $advice = null ): array {
 }
 
 /**
- * Number of tasks of a stage not closed yet.
+ * Number of tasks not closed yet, without recommendations.
  */
-function site_checklist_open( string $stage ): int {
-	return count( array_filter( site_checklist_tasks(), fn( $t ) => $stage === $t['stage'] && ! site_checklist_is_advice( $t ) && in_array( $t['status'], [ 'open', 'waiting' ], true ) ) );
+function site_checklist_open(): int {
+	return count( array_filter( site_checklist_tasks(), fn( $t ) => ! site_checklist_is_advice( $t ) && in_array( $t['status'], [ 'open', 'waiting' ], true ) ) );
 }

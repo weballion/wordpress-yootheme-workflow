@@ -17,7 +17,7 @@ const SITE_CHECKLIST_LETTER  = ' Доступа к хостингу у нас н
  * Number of tasks to do now, as a menu badge. The menu item itself is added by the page of the project.
  */
 function site_checklist_badge(): string {
-	$open = site_checklist_open( 'before' ) ?: site_checklist_open( 'after' );
+	$open = site_checklist_open();
 	return $open ? sprintf( ' <span class="awaiting-mod">%d</span>', $open ) : '';
 }
 
@@ -26,10 +26,10 @@ function site_checklist_badge(): string {
  */
 function site_checklist_numbers(): array {
 	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
-	$after = site_checklist_open( 'after' );
-	return [ 'Осталось до запуска' => site_checklist_open( 'before' ) ] + ( $after ? [ 'Осталось после запуска' => $after ] : [] ) + [
-		'Выполнено'    => $count['done'] ?? 0,
+	$open  = site_checklist_open();
+	return ( $open ? [ 'Задачи' => $open ] : [] ) + [
 		'Рекомендации' => ( $count['advice'] ?? 0 ) + count( site_checklist_plugins_off() ),
+		'Выполнено'    => $count['done'] ?? 0,
 	];
 }
 
@@ -41,45 +41,54 @@ function site_checklist_is_closed( array $task ): bool {
 }
 
 /**
- * Card with both stages and the recommendations.
+ * One card with everything: sections with tasks to do, then recommendations, then what is all done.
  */
 function site_checklist_card(): void {
 	site_checklist_script();
-	echo '<div class="site-dash__card" id="checklist"><h2>Чек-лист</h2>';
-	echo '<p class="site-dash__muted">Под каждой задачей — готовый запрос: скопируйте его и вставьте в Claude Code. Claude выполнит работу и сам обновит список.</p>';
-	foreach ( SITE_CHECKLIST_STAGES as $stage => $label ) {
-		$sections = site_checklist_sections( $stage, false );
-		$total    = array_sum( array_map( 'count', $sections ) );
-		if ( $total ) {
-			$closed = $total - site_checklist_open( $stage );
-			printf( '<h3>%s<span class="site-dash__muted">%d из %d</span></h3>', esc_html( $label ), $closed, $total );
-			printf( '<progress class="site-dash__progress" max="%d" value="%d"></progress>', $total, $closed );
-			array_map( 'site_checklist_section', array_keys( $sections ), $sections );
-		}
+	echo '<div class="site-dash__card" id="checklist"><h2>Рекомендации</h2>';
+	echo '<p class="site-dash__muted">Под каждым пунктом — готовый запрос: скопируйте его и вставьте в Claude Code. Claude объяснит пользу для этого сайта, сделает после согласия и сам обновит список. Для хостинга — подготовит письмо администратору.</p>';
+	$groups = [ 'open' => [], 'advice' => [], 'done' => [] ];
+	foreach ( site_checklist_sections() as $name => $tasks ) {
+		$groups[ site_checklist_group( $tasks ) ][ $name ] = $tasks;
 	}
-	echo '<h3>Рекомендации</h3><p class="site-dash__muted">Не обязательны. Скопируйте запрос: Claude объяснит пользу для этого сайта и сделает после согласия. Для хостинга — подготовит письмо администратору.</p>';
+	array_map( 'site_checklist_section', array_keys( $groups['open'] ), $groups['open'] );
 	site_checklist_plugins_section();
-	$advice = site_checklist_sections( '', true );
-	array_map( 'site_checklist_section', array_keys( $advice ), $advice );
+	$rest = $groups['advice'] + $groups['done'];
+	array_map( 'site_checklist_section', array_keys( $rest ), $rest );
 	echo '</div>';
 }
 
 /**
- * One section, collapsed: open tasks first, closed ones after them.
+ * What a section has first of all: tasks to do, recommendations or only closed ones.
+ */
+function site_checklist_group( array $tasks ): string {
+	$left = array_filter( $tasks, fn( $task ) => ! site_checklist_is_closed( $task ) );
+	return ! $left ? 'done' : ( array_filter( $left, fn( $task ) => ! site_checklist_is_advice( $task ) ) ? 'open' : 'advice' );
+}
+
+/**
+ * One section, collapsed: tasks to do, recommendations, closed ones.
  */
 function site_checklist_section( string $name, array $tasks ): void {
 	$closed = array_filter( $tasks, 'site_checklist_is_closed' );
-	$open   = array_diff_key( $tasks, $closed );
+	$left   = array_diff_key( $tasks, $closed );
+	$advice = array_filter( $left, 'site_checklist_is_advice' );
+	$open   = array_diff_key( $left, $advice );
+	$counts = [
+		$open ? 'осталось ' . count( $open ) : '',
+		$advice ? ( $open ? 'советов ' : '' ) . count( $advice ) : '',
+		$closed && $left ? 'выполнено ' . count( $closed ) : '',
+	];
 	printf(
 		'<details class="site-dash__section%s"><summary><b>%s</b> <span>— %s</span></summary>',
-		$open ? '' : ' is-done',
+		$left ? '' : ' is-done',
 		esc_html( $name ?: 'Общее' ),
-		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', выполнено ' . count( $closed ) : '' ) : 'всё выполнено'
+		$left ? implode( ', ', array_filter( $counts ) ) : 'всё выполнено'
 	);
-	if ( SITE_CHECKLIST_HOSTING === $name && $open ) {
+	if ( SITE_CHECKLIST_HOSTING === $name && $left ) {
 		site_checklist_prompt_field( 'Подготовь одно письмо администратору хостинга по всем открытым пунктам раздела «Хостинг» из чек-листа сайта.' . SITE_CHECKLIST_LETTER, 'Все пункты одним письмом:' );
 	}
-	$tasks = $open + $closed;
+	$tasks = $open + $advice + $closed;
 	echo '<ul class="site-dash__tasks">';
 	array_map( 'site_checklist_row', array_keys( $tasks ), $tasks );
 	echo '</ul></details>';
