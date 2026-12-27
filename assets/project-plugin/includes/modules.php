@@ -1,0 +1,63 @@
+<?php
+/**
+ * Modules on and off: cards with switches on the project page. The option keeps only the modules that are off.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const SITE_PROJECT_MODULES_OFF = 'site_project_modules_off';
+
+add_action( 'admin_post_site_project_module', 'site_project_module_switch' );
+
+/**
+ * Whether a module works. Modules without a switch always do.
+ */
+function site_project_module_is_on( string $module ): bool {
+	return ! SITE_PROJECT_MODULES[ $module ]['switch'] || ! in_array( $module, (array) get_option( SITE_PROJECT_MODULES_OFF, [] ), true );
+}
+
+/**
+ * Handle a click on a switch.
+ */
+function site_project_module_switch(): void {
+	$module = sanitize_text_field( wp_unslash( $_POST['module'] ?? '' ) );
+	check_admin_referer( "site_project_module_$module" );
+	if ( ! current_user_can( 'manage_options' ) || empty( SITE_PROJECT_MODULES[ $module ]['switch'] ) ) {
+		wp_die( 'Недостаточно прав или нет такой функции.', '', [ 'response' => 403 ] );
+	}
+	$off = (array) get_option( SITE_PROJECT_MODULES_OFF, [] );
+	$off = site_project_module_is_on( $module ) ? [ ...$off, $module ] : array_diff( $off, [ $module ] );
+	update_option( SITE_PROJECT_MODULES_OFF, array_values( $off ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=site-project-core#modules' ) );
+	exit;
+}
+
+/**
+ * Cards of the modules.
+ */
+function site_project_modules_cards(): void {
+	echo '<h2 id="modules">Функции плагина</h2><div class="site-dash__modules">';
+	foreach ( SITE_PROJECT_MODULES as $id => $module ) {
+		$on = site_project_module_is_on( $id );
+		printf(
+			'<div class="site-dash__module%s"><span class="dashicons dashicons-%s"></span><h3>%s</h3><p>%s</p><div class="site-dash__switch">',
+			$on ? ' is-on' : '',
+			esc_attr( $module['icon'] ),
+			esc_html( $module['name'] ),
+			esc_html( $module['text'] )
+		);
+		$module['switch'] ? site_project_module_button( $id, $module['name'], $on ) : print( '<span>Работает всегда</span>' );
+		echo '</div></div>';
+	}
+	echo '</div>';
+}
+
+/**
+ * Switch of one module.
+ */
+function site_project_module_button( string $id, string $name, bool $on ): void {
+	printf( '<span>%s</span><form method="post" action="%s">', $on ? 'Включено' : 'Выключено', esc_url( admin_url( 'admin-post.php' ) ) );
+	printf( '<input type="hidden" name="action" value="site_project_module"><input type="hidden" name="module" value="%s">', esc_attr( $id ) );
+	wp_nonce_field( "site_project_module_$id", '_wpnonce', false );
+	printf( '<button role="switch" aria-checked="%s" aria-label="%s"></button></form>', $on ? 'true' : 'false', esc_attr( $name ) );
+}

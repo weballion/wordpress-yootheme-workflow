@@ -19,10 +19,10 @@ function site_project_settings(): array {
 		'Постоянные ссылки'   => [ get_option( 'permalink_structure' ) ?: 'выключены', 'Настройки → Постоянные ссылки' ],
 		'Версии страницы'     => [ site_project_revisions(), 'WP_POST_REVISIONS в wp-config.php' ],
 		'Политика'            => [ site_project_privacy(), 'Настройки → Приватность' ],
-		'Комментарии'         => [ $comments ? 'включены' : 'выключены', 'модуль comments или Настройки → Обсуждение' ],
+		'Комментарии'         => [ $comments ? 'включены' : 'выключены', 'Функции плагина или Настройки → Обсуждение' ],
 		'Тема'                => [ wp_get_theme()->get( 'Name' ) . ( is_child_theme() ? ', дочерняя' : ', не дочерняя' ), 'Внешний вид → Темы' ],
-		'Новые фото'          => [ $threshold ? "уменьшаются до $threshold px" : 'не уменьшаются', 'модуль image-limit' ],
-		'Миниатюры'           => [ implode( ', ', array_keys( $sizes ) ) ?: 'не создаются', 'модуль image-sizes' ],
+		'Новые фото'          => [ $threshold ? "уменьшаются до $threshold px" : 'не уменьшаются', 'Функции плагина' ],
+		'Миниатюры'           => [ implode( ', ', array_keys( $sizes ) ) ?: 'не создаются', 'Функции плагина' ],
 	] + site_project_yootheme();
 }
 

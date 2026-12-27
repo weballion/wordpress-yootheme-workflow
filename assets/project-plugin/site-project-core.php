@@ -12,18 +12,20 @@ defined( 'ABSPATH' ) || exit;
 const SITE_PROJECT_DIR = __DIR__;
 
 /**
- * Modules: file in includes/ => name and what it does, shown on the project page in the admin.
+ * Modules: file in includes/ => card on the project page. "switch": can be turned off there.
  */
 const SITE_PROJECT_MODULES = [
-	'checklist/checklist' => [ 'Чек-лист', 'Работы до и после запуска, рекомендации.' ],
-	'acf'                 => [ 'Поля ACF', 'Группы полей хранятся файлами в acf-json/. На проде меню ACF скрыто.' ],
-	'image-limit'         => [ 'Большие фото', 'Новые фото уменьшаются до 1600 px, оригинал остаётся на диске.' ],
-	'image-sizes'         => [ 'Миниатюры', 'Лишние размеры не создаются: YOOtheme делает свои сам.' ],
-	'image-alt'           => [ 'Описание фото', 'Пустой alt главного фото — название записи.' ],
-	'comments'            => [ 'Комментарии', 'Выключены на всём сайте, старые не удалены.' ],
+	'image-limit' => [ 'name' => 'Уменьшение фото', 'text' => 'Новые фото уменьшаются до 1600 px. Оригинал остаётся на диске.', 'icon' => 'format-image', 'switch' => true ],
+	'image-sizes' => [ 'name' => 'Без лишних миниатюр', 'text' => 'WordPress не делает лишние копии новых фото: YOOtheme создаёт нужные размеры сам.', 'icon' => 'images-alt2', 'switch' => true ],
+	'image-alt'   => [ 'name' => 'Описание фото', 'text' => 'У главного фото без описания (alt) подставляется название записи.', 'icon' => 'editor-textcolor', 'switch' => true ],
+	'comments'    => [ 'name' => 'Без комментариев', 'text' => 'Комментарии закрыты и скрыты на всём сайте. Старые не удаляются.', 'icon' => 'admin-comments', 'switch' => true ],
+	'acf'         => [ 'name' => 'Поля ACF', 'text' => 'Структура полей хранится в файлах плагина. На рабочем сайте меню ACF скрыто.', 'icon' => 'database', 'switch' => false ],
 ];
 
-foreach ( array_keys( SITE_PROJECT_MODULES ) as $site_project_module ) {
+require SITE_PROJECT_DIR . '/includes/checklist/checklist.php';
+require SITE_PROJECT_DIR . '/includes/modules.php';
+
+foreach ( array_filter( array_keys( SITE_PROJECT_MODULES ), 'site_project_module_is_on' ) as $site_project_module ) {
 	require SITE_PROJECT_DIR . "/includes/$site_project_module.php";
 }
 

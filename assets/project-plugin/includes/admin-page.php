@@ -1,6 +1,6 @@
 <?php
 /**
- * Page of the project in the admin menu, everything on one page: numbers, what needs attention, modules, current settings, checklist.
+ * Page of the project in the admin menu, everything on one page: numbers, what needs attention, current settings, modules, checklist.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -29,12 +29,10 @@ function site_project_page(): void {
 			<?php endforeach; ?>
 		</div>
 		<div class="site-dash__row">
-			<div>
-				<?php site_project_attention_card(); ?>
-				<?php site_project_modules_card(); ?>
-			</div>
+			<?php site_project_attention_card(); ?>
 			<?php site_project_settings_card(); ?>
 		</div>
+		<?php site_project_modules_cards(); ?>
 		<?php site_checklist_card(); ?>
 	</div>
 	<?php
@@ -50,17 +48,6 @@ function site_project_attention_card(): void {
 		printf( '<p class="site-dash__issue">%s</p>', esc_html( $message ) );
 	}
 	echo $messages ? '' : '<p class="site-dash__ok">Проблем не найдено.</p>';
-	echo '</div>';
-}
-
-/**
- * Card with the modules of the plugin.
- */
-function site_project_modules_card(): void {
-	echo '<div class="site-dash__card"><h2>Что делает плагин</h2>';
-	foreach ( SITE_PROJECT_MODULES as [ $name, $text ] ) {
-		printf( '<p><b>%s.</b> <span class="site-dash__muted">%s</span></p>', esc_html( $name ), esc_html( $text ) );
-	}
 	echo '</div>';
 }
 

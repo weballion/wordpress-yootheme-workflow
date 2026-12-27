@@ -34,3 +34,16 @@
 .site-dash__tasks .dashicons { width: 18px; height: 18px; font-size: 18px; color: #8c8f94; }
 .site-dash__tasks .is-done .dashicons { color: #008a20; }
 .site-dash__tasks .is-waiting .dashicons { color: #996800; }
+
+.site-dash__modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.site-dash__module { display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; text-align: center; }
+.site-dash__module > .dashicons { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 20px; border-radius: 4px; background: #f0f0f1; color: #646970; font-size: 24px; }
+.site-dash__module.is-on > .dashicons { background: #e5f0f8; color: #2271b1; }
+.site-dash__module h3 { margin: 14px 16px 6px; font-size: 14px; }
+.site-dash__module p { flex: 1; margin: 0 16px 16px; color: #646970; }
+.site-dash__switch { display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 16px; border-top: 1px solid #dcdcde; background: #f6f7f7; color: #646970; }
+.site-dash__switch button { position: relative; display: block; width: 40px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: #8c8f94; cursor: pointer; }
+.site-dash__switch button::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.site-dash__switch button[aria-checked="true"] { background: #2271b1; }
+.site-dash__switch button[aria-checked="true"]::before { transform: translateX(18px); }
+.site-dash__switch button:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
