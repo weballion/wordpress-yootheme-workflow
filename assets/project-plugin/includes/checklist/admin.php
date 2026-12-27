@@ -28,7 +28,7 @@ function site_checklist_numbers(): array {
 	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
 	$after = site_checklist_open( 'after' );
 	return [ 'Осталось до запуска' => site_checklist_open( 'before' ) ] + ( $after ? [ 'Осталось после запуска' => $after ] : [] ) + [
-		'Сделано'      => $count['done'] ?? 0,
+		'Выполнено'    => $count['done'] ?? 0,
 		'Рекомендации' => ( $count['advice'] ?? 0 ) + count( site_checklist_plugins_off() ),
 	];
 }
@@ -74,7 +74,7 @@ function site_checklist_section( string $name, array $tasks ): void {
 		'<details class="site-dash__section%s"><summary><b>%s</b> <span>— %s</span></summary>',
 		$open ? '' : ' is-done',
 		esc_html( $name ?: 'Общее' ),
-		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', закрыто ' . count( $closed ) : '' ) : 'всё закрыто'
+		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', выполнено ' . count( $closed ) : '' ) : 'всё выполнено'
 	);
 	if ( SITE_CHECKLIST_HOSTING === $name && $open ) {
 		site_checklist_prompt_field( 'Подготовь одно письмо администратору хостинга по всем открытым пунктам раздела «Хостинг» из чек-листа сайта.' . SITE_CHECKLIST_LETTER, 'Все пункты одним письмом:' );

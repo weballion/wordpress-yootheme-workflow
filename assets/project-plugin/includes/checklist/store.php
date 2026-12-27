@@ -3,7 +3,8 @@
  * Tasks of the site, kept in one option.
  *
  * Task: title, section, stage (before|after launch), status, date, user,
- * note (why, what it gives), result (what was done, how it was checked, what improved).
+ * note (why, what it gives), result (what was done, how it was checked, what improved),
+ * advice (a recommendation done or declined: it stays among the recommendations).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,7 +14,7 @@ const SITE_CHECKLIST_STAGES   = [ 'before' => 'До запуска', 'after' => 
 const SITE_CHECKLIST_STATUSES = [
 	'open'    => 'Нужно сделать',
 	'waiting' => 'Ждём ответа',
-	'done'    => 'Сделано',
+	'done'    => 'Выполнено',
 	'skipped' => 'Не нужно',
 	'advice'  => 'Рекомендация',
 ];
@@ -79,6 +80,7 @@ function site_checklist_set_status( string $id, string $status, string $result =
 	$result = site_checklist_text( $result );
 	$closed = 'open' !== $status && 'advice' !== $status;
 
+	$task['advice'] = 'open' !== $status && site_checklist_is_advice( $task ); // Accepted, it becomes a task.
 	$task['status'] = $status;
 	$task['date']   = $closed ? wp_date( 'Y-m-d' ) : '';
 	$task['user']   = $closed ? wp_get_current_user()->display_name : '';
@@ -98,6 +100,13 @@ function site_checklist_remove( array $ids ): int {
 }
 
 /**
+ * Whether a task belongs to the recommendations.
+ */
+function site_checklist_is_advice( array $task ): bool {
+	return 'advice' === $task['status'] || ! empty( $task['advice'] );
+}
+
+/**
  * Tasks grouped by section, those without a section first: [ section => [ id => task ] ].
  *
  * @param string    $stage  Stage, empty for both.
@@ -106,7 +115,7 @@ function site_checklist_remove( array $ids ): int {
 function site_checklist_sections( string $stage, ?bool $advice = null ): array {
 	$sections = [ '' => [] ];
 	foreach ( site_checklist_tasks() as $id => $task ) {
-		$is_advice = 'advice' === $task['status'];
+		$is_advice = site_checklist_is_advice( $task );
 		if ( ( ! $stage || $stage === $task['stage'] ) && ( $advice ?? $is_advice ) === $is_advice ) {
 			$sections[ $task['section'] ][ $id ] = $task;
 		}
@@ -118,5 +127,5 @@ function site_checklist_sections( string $stage, ?bool $advice = null ): array {
  * Number of tasks of a stage not closed yet.
  */
 function site_checklist_open( string $stage ): int {
-	return count( array_filter( site_checklist_tasks(), fn( $t ) => $stage === $t['stage'] && in_array( $t['status'], [ 'open', 'waiting' ], true ) ) );
+	return count( array_filter( site_checklist_tasks(), fn( $t ) => $stage === $t['stage'] && ! site_checklist_is_advice( $t ) && in_array( $t['status'], [ 'open', 'waiting' ], true ) ) );
 }
