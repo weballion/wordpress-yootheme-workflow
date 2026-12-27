@@ -8,6 +8,12 @@ defined( 'ABSPATH' ) || exit;
 const SITE_CHECKLIST_ICONS = [ 'open' => 'marker', 'waiting' => 'clock', 'done' => 'yes-alt', 'skipped' => 'minus', 'advice' => 'lightbulb' ];
 
 /**
+ * Section with requests to the hosting administrator, and the end of such a request.
+ */
+const SITE_CHECKLIST_HOSTING = 'Хостинг';
+const SITE_CHECKLIST_LETTER  = ' Доступа к хостингу у нас нет. Проверь снаружи и из WordPress, что уже есть, для скорости замерь «до» и напиши письмо: что сейчас, что нужно, зачем. Отправлю я сам. После отправки отметь «Ждём ответа», а когда ответят — проверь результат и закрой.';
+
+/**
  * Number of tasks to do now, as a menu badge. The menu item itself is added by the page of the project.
  */
 function site_checklist_badge(): string {
@@ -23,7 +29,7 @@ function site_checklist_numbers(): array {
 	$after = site_checklist_open( 'after' );
 	return [ 'Осталось до запуска' => site_checklist_open( 'before' ) ] + ( $after ? [ 'Осталось после запуска' => $after ] : [] ) + [
 		'Сделано'      => $count['done'] ?? 0,
-		'Рекомендации' => $count['advice'] ?? 0,
+		'Рекомендации' => ( $count['advice'] ?? 0 ) + count( site_checklist_plugins_off() ),
 	];
 }
 
@@ -51,11 +57,10 @@ function site_checklist_card(): void {
 			array_map( 'site_checklist_section', array_keys( $sections ), $sections );
 		}
 	}
+	echo '<h3>Рекомендации</h3><p class="site-dash__muted">Не обязательны. Скопируйте запрос: Claude объяснит пользу для этого сайта и сделает после согласия. Для хостинга — подготовит письмо администратору.</p>';
+	site_checklist_plugins_section();
 	$advice = site_checklist_sections( '', true );
-	if ( $advice ) {
-		echo '<h3>Рекомендации</h3><p class="site-dash__muted">Не обязательны. Понравилась — напишите Claude, он добавит её в задачи.</p>';
-		array_map( 'site_checklist_section', array_keys( $advice ), $advice );
-	}
+	array_map( 'site_checklist_section', array_keys( $advice ), $advice );
 	echo '</div>';
 }
 
@@ -66,12 +71,16 @@ function site_checklist_section( string $name, array $tasks ): void {
 	$closed = array_filter( $tasks, 'site_checklist_is_closed' );
 	$open   = array_diff_key( $tasks, $closed );
 	printf(
-		'<details class="site-dash__section%s"><summary><b>%s</b> <span>— %s</span></summary><ul class="site-dash__tasks">',
+		'<details class="site-dash__section%s"><summary><b>%s</b> <span>— %s</span></summary>',
 		$open ? '' : ' is-done',
 		esc_html( $name ?: 'Общее' ),
 		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', закрыто ' . count( $closed ) : '' ) : 'всё закрыто'
 	);
+	if ( SITE_CHECKLIST_HOSTING === $name && $open ) {
+		site_checklist_prompt_field( 'Подготовь одно письмо администратору хостинга по всем открытым пунктам раздела «Хостинг» из чек-листа сайта.' . SITE_CHECKLIST_LETTER, 'Все пункты одним письмом:' );
+	}
 	$tasks = $open + $closed;
+	echo '<ul class="site-dash__tasks">';
 	array_map( 'site_checklist_row', array_keys( $tasks ), $tasks );
 	echo '</ul></details>';
 }
@@ -101,12 +110,19 @@ function site_checklist_row( string $id, array $task ): void {
 	foreach ( array_filter( $notes ) as $note ) {
 		printf( '<p>%s</p>', site_checklist_html( $note ) );
 	}
-	$prompt = site_checklist_prompt( $id, $task );
+	site_checklist_prompt_field( site_checklist_prompt( $id, $task ) );
+	echo '</div></li>';
+}
+
+/**
+ * Field with a ready request and the copy button.
+ */
+function site_checklist_prompt_field( string $prompt, string $label = '' ): void {
+	echo $label ? '<p class="site-dash__label">' . esc_html( $label ) . '</p>' : '';
 	printf(
 		'<div class="site-dash__prompt"><input type="text" readonly value="%1$s" title="%1$s" aria-label="Запрос для Claude" onfocus="this.select()"><button type="button" class="site-dash__copy" data-clipboard-text="%1$s" aria-label="Скопировать запрос" title="Скопировать запрос"><span class="dashicons dashicons-admin-page"></span></button></div>',
 		esc_attr( $prompt )
 	);
-	echo '</div></li>';
 }
 
 /**
@@ -115,6 +131,9 @@ function site_checklist_row( string $id, array $task ): void {
 function site_checklist_prompt( string $id, array $task ): string {
 	$name = "«{$task['title']}» ($id)";
 	$why  = $task['note'] ? ' Зачем: ' . rtrim( $task['note'], '.' ) . '.' : '';
+	if ( SITE_CHECKLIST_HOSTING === $task['section'] && in_array( $task['status'], [ 'open', 'advice' ], true ) ) {
+		return "Подготовь запрос администратору хостинга по пункту чек-листа сайта: $name.$why" . SITE_CHECKLIST_LETTER;
+	}
 	return match ( $task['status'] ) {
 		'open'    => "Выполни задачу из чек-листа сайта: $name.$why Сначала проверь, как сейчас, и коротко покажи, что сделаешь. Нужны мой выбор или доступ — спроси. После моего согласия выполни, проверь результат и закрой задачу с итогом.",
 		'waiting' => "Задача из чек-листа сайта ждёт ответа: $name." . ( $task['result'] ? " Чего ждём: {$task['result']}." : '' ) . ' Проверь, можно ли продолжить. Ответа нет — подготовь короткое напоминание.',
