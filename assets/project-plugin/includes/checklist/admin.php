@@ -1,17 +1,11 @@
 <?php
 /**
- * Admin page "Чек-лист": tasks by stage and recommendations, with buttons to change the status. New tasks come from WP-CLI.
+ * Checklist on the project page. Only shows: tasks and statuses are changed by Claude with WP-CLI.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-const SITE_CHECKLIST_BUTTONS = [
-	'open'    => [ 'done' => 'Сделано', 'waiting' => 'Ждём', 'skipped' => 'Не нужно' ],
-	'waiting' => [ 'done' => 'Сделано', 'open' => 'Вернуть' ],
-	'done'    => [ 'open' => 'Вернуть' ],
-	'skipped' => [ 'open' => 'Вернуть' ],
-	'advice'  => [ 'open' => 'В задачи', 'skipped' => 'Не нужно' ],
-];
+const SITE_CHECKLIST_ICONS = [ 'open' => 'marker', 'waiting' => 'clock', 'done' => 'yes-alt', 'skipped' => 'minus', 'advice' => 'lightbulb' ];
 
 /**
  * Number of tasks to do now, as a menu badge. The menu item itself is added by the page of the project.
@@ -21,81 +15,91 @@ function site_checklist_badge(): string {
 	return $open ? sprintf( ' <span class="awaiting-mod">%d</span>', $open ) : '';
 }
 
-add_action( 'admin_post_site_checklist', 'site_checklist_handle' );
-
 /**
- * Handle the buttons.
+ * Numbers for the top of the page: [ label => number ].
  */
-function site_checklist_handle(): void {
-	current_user_can( 'manage_options' ) || wp_die( 'Недостаточно прав.', 403 );
-	check_admin_referer( 'site_checklist' );
-
-	$post = array_filter( wp_unslash( $_POST ), 'is_string' );
-	site_checklist_set_status( $post['id'] ?? '', $post['status'] ?? '', $post['result'] ?? '' );
-	wp_safe_redirect( admin_url( 'admin.php?page=site-checklist' ) );
-	exit;
+function site_checklist_numbers(): array {
+	$count = array_count_values( array_column( site_checklist_tasks(), 'status' ) );
+	return [
+		'Осталось до запуска'    => site_checklist_open( 'before' ),
+		'Осталось после запуска' => site_checklist_open( 'after' ),
+		'Ждём ответа'            => $count['waiting'] ?? 0,
+		'Сделано'                => $count['done'] ?? 0,
+		'Рекомендации'           => $count['advice'] ?? 0,
+	];
 }
 
 /**
- * Opening of a form handled by site_checklist_handle().
+ * Whether a task needs nothing more.
  */
-function site_checklist_form(): void {
-	printf( '<form method="post" action="%s"><input type="hidden" name="action" value="site_checklist">', esc_url( admin_url( 'admin-post.php' ) ) );
-	wp_nonce_field( 'site_checklist', '_wpnonce', false );
+function site_checklist_is_closed( array $task ): bool {
+	return in_array( $task['status'], [ 'done', 'skipped' ], true );
 }
 
 /**
- * The page.
+ * Card with both stages and the recommendations.
  */
-function site_checklist_page(): void {
-	echo '<div class="wrap"><h1>Чек-лист работ</h1>';
+function site_checklist_card(): void {
+	echo '<div class="site-dash__card" id="checklist"><h2>Чек-лист</h2>';
+	echo '<p class="site-dash__muted">Список ведёт Claude: закрывает задачи после работы и добавляет новые. Сделали что-то сами или задача не нужна — напишите ему.</p>';
 	foreach ( SITE_CHECKLIST_STAGES as $stage => $label ) {
 		$sections = site_checklist_sections( $stage, false );
 		$total    = array_sum( array_map( 'count', $sections ) );
-		site_checklist_table( sprintf( '%s: %d из %d', $label, $total - site_checklist_open( $stage ), $total ), $sections );
+		if ( $total ) {
+			$closed = $total - site_checklist_open( $stage );
+			printf( '<h3>%s<span class="site-dash__muted">%d из %d</span></h3>', esc_html( $label ), $closed, $total );
+			printf( '<progress class="site-dash__progress" max="%d" value="%d"></progress>', $total, $closed );
+			array_map( 'site_checklist_section', array_keys( $sections ), $sections );
+		}
 	}
-	site_checklist_table( 'Рекомендации', site_checklist_sections( '', true ) );
+	$advice = site_checklist_sections( '', true );
+	if ( $advice ) {
+		echo '<h3>Рекомендации</h3><p class="site-dash__muted">Не обязательны. Понравилась — напишите Claude, он добавит её в задачи.</p>';
+		array_map( 'site_checklist_section', array_keys( $advice ), $advice );
+	}
 	echo '</div>';
 }
 
 /**
- * Title and table of tasks grouped by section.
+ * One section, collapsed: open tasks first, closed ones after them.
  */
-function site_checklist_table( string $title, array $sections ): void {
-	printf( '<h2>%s</h2>', esc_html( $title ) );
-	if ( ! $sections ) {
-		echo '<p>Пусто.</p>';
-		return;
-	}
-	echo '<table class="widefat striped"><tbody>';
-	foreach ( $sections as $section => $items ) {
-		if ( $section ) {
-			printf( '<tr><th colspan="3"><strong>%s</strong></th></tr>', esc_html( $section ) );
-		}
-		foreach ( $items as $id => $task ) {
-			site_checklist_row( $id, $task );
-		}
-	}
-	echo '</tbody></table>';
+function site_checklist_section( string $name, array $tasks ): void {
+	$closed = array_filter( $tasks, 'site_checklist_is_closed' );
+	$open   = array_diff_key( $tasks, $closed );
+	printf(
+		'<details class="site-dash__section%s"><summary><b>%s</b> <span>— %s</span></summary><ul class="site-dash__tasks">',
+		$open ? '' : ' is-done',
+		esc_html( $name ?: 'Общее' ),
+		$open ? ( 'advice' === reset( $open )['status'] ? '' : 'осталось ' ) . count( $open ) . ( $closed ? ', закрыто ' . count( $closed ) : '' ) : 'всё закрыто'
+	);
+	array_map( 'site_checklist_row', [ ...array_values( $open ), ...array_values( $closed ) ] );
+	echo '</ul></details>';
 }
 
 /**
- * One task with its buttons.
+ * Text for output: escaped, `words in backticks` as code.
  */
-function site_checklist_row( string $id, array $task ): void {
-	$closed = in_array( $task['status'], [ 'done', 'skipped' ], true );
-	printf( '<tr><td>%s', $closed ? '<s>' . esc_html( $task['title'] ) . '</s>' : esc_html( $task['title'] ) );
-	echo $task['note'] ? '<p class="description">' . esc_html( $task['note'] ) . '</p>' : '';
-	echo $task['result'] ? '<p><strong>Итог:</strong> ' . esc_html( $task['result'] ) . '</p>' : '';
-	$state = array_filter( [ SITE_CHECKLIST_STATUSES[ $task['status'] ], $task['date'], $task['user'] ] );
-	printf( '</td><td style="width:180px">%s</td><td style="width:420px">', esc_html( implode( ', ', $state ) ) );
-	site_checklist_form();
-	printf( '<input type="hidden" name="id" value="%s">', esc_attr( $id ) );
-	if ( ! $closed ) {
-		echo '<input name="result" placeholder="Итог или причина" aria-label="Итог или причина" style="width:170px"> ';
+function site_checklist_html( string $text ): string {
+	return preg_replace( '/`([^`]+)`/', '<code>$1</code>', esc_html( $text ) );
+}
+
+/**
+ * One task: what, why, and how it ended.
+ */
+function site_checklist_row( array $task ): void {
+	$status = SITE_CHECKLIST_STATUSES[ $task['status'] ];
+	$notes  = site_checklist_is_closed( $task )
+		? [ implode( ', ', array_filter( [ $status, $task['date'] ] ) ) . ( $task['result'] ? ': ' . $task['result'] : '' ) ]
+		: [ $task['note'], 'waiting' === $task['status'] ? implode( ': ', array_filter( [ $status, $task['result'] ] ) ) : '' ];
+	printf(
+		'<li class="is-%s"><span class="dashicons dashicons-%s" title="%s"></span><div>%s',
+		esc_attr( $task['status'] ),
+		esc_attr( SITE_CHECKLIST_ICONS[ $task['status'] ] ),
+		esc_attr( $status ),
+		site_checklist_html( $task['title'] )
+	);
+	foreach ( array_filter( $notes ) as $note ) {
+		printf( '<p>%s</p>', site_checklist_html( $note ) );
 	}
-	foreach ( SITE_CHECKLIST_BUTTONS[ $task['status'] ] as $status => $text ) {
-		printf( '<button class="button button-small" name="status" value="%s">%s</button> ', esc_attr( $status ), esc_html( $text ) );
-	}
-	echo '</form></td></tr>';
+	echo '</div></li>';
 }
