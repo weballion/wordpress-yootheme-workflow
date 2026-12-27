@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from transfer import CONFIG, ROOT, STATE, Prod, answer, config, fail, local_wp, php_answer  # noqa: E402
+from transfer import CONFIG, ROOT, STATE, Prod, answer, fail, local_wp, php_answer, read_config  # noqa: E402
 
 ALIAS = ROOT / "wp-cli.yml"
 INFO = php_answer('[ "home" => home_url(), "wp" => get_bloginfo( "version" ), "php" => PHP_VERSION, "cache" => class_exists( "Cache_Enabler" ) ]')
@@ -33,18 +33,22 @@ def main():
     if there["home"] == here["home"]:
         fail(f"у обоих сайтов один адрес {here['home']}: это не прод")
 
-    old = config() if CONFIG.is_file() else None
+    first = not CONFIG.is_file()
+    old = None if first else read_config()
+    if not first and not old:
+        print(f"Прежний transfer.conf повреждён, убран в {set_aside(CONFIG)}")
     same = old and (old.ssh, old.root) == (prod.ssh, prod.root)
     clear = f"{wp} cache-enabler clear" if there["cache"] else ""
-    clear = old.clear_cache or clear if same else clear  # A command written by hand stays.
+    if same and old.clear_cache not in ("", f"{old.wp_command} cache-enabler clear"):
+        clear = old.clear_cache  # Written by hand.
     CONFIG.parent.mkdir(exist_ok=True)
     CONFIG.write_text(f"# Transfer to prod: scripts push-code, push-page and push-yootheme. No keys or passwords here.\nssh={prod.ssh}\nroot={prod.root}\nwp={wp}\nclear_cache={clear}\n")
     print(f"Прод: {there['home']}, WordPress {there['wp']}, PHP {there['php']}")
     print(f"Локально: {here['home']}, WordPress {here['wp']}, PHP {here['php']}")
     print("Сброс кэша страниц:", clear or "команды нет; есть кэш — вписать её в clear_cache")
     print(f"Записано: {CONFIG.relative_to(ROOT)}. На сервере ничего не изменено.")
-    if old and not same:
-        forget_old_prod()
+    if not first and not same and STATE.is_file():
+        print(f"Отметки прежних переносов — от другого или неизвестного сервера, убраны в {set_aside(STATE)}")
     write_alias(prod)
 
 
@@ -78,11 +82,10 @@ def write_alias(prod):
         print("Внимание: wp-cli.yml попадёт в git. Добавить в .gitignore строку /wp-cli.yml")
 
 
-def forget_old_prod():
-    """Put the marks of the last transfers aside: they belong to another prod."""
-    if STATE.is_file():
-        backup = STATE.with_name(f"transfer-state-{time.strftime('%Y%m%d-%H%M%S')}.json")
-        STATE.rename(backup)
-        print(f"Сервер сменился: отметки прежних переносов убраны в {backup.relative_to(ROOT)}")
+def set_aside(file):
+    """Rename a file of the previous setup, return its new path for the message."""
+    backup = file.rename(file.with_name(f"{file.stem}-{time.strftime('%Y%m%d-%H%M%S')}{file.suffix}"))
+    return backup.relative_to(ROOT)
+
 
 main()

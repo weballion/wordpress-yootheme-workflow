@@ -92,8 +92,19 @@ def config():
         fail("запускать из корня WordPress")
     if not CONFIG.is_file():
         fail("перенос не настроен: сначала scripts/setup-transfer")
-    lines = [line.split("=", 1) for line in CONFIG.read_text().splitlines() if "=" in line and not line.startswith("#")]
-    return Prod(**{key.strip().lower(): value.strip() for key, value in lines})
+    return read_config() or fail("transfer.conf повреждён: запустить scripts/setup-transfer")
+
+
+def read_config():
+    """Prod from transfer.conf, None if the file is damaged."""
+    lines = [line.split("=", 1) for line in CONFIG.read_text(errors="replace").splitlines() if "=" in line and not line.startswith("#")]
+    values = {key.strip().lower(): value.strip() for key, value in lines if value.strip()}
+    if not {"ssh", "root"} <= values.keys() <= {"ssh", "root", "wp", "clear_cache"}:
+        return None
+    try:
+        return Prod(**values)
+    except SystemExit:  # Prod refuses a wrong connection name or folder.
+        return None
 
 
 def local_wp(command, stdin=None):
