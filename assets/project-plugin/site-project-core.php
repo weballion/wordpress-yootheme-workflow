@@ -19,6 +19,7 @@ const SITE_PROJECT_MODULES = [
 	'image-sizes' => [ 'name' => 'Без лишних миниатюр', 'text' => 'WordPress не делает лишние копии новых фото: YOOtheme создаёт нужные размеры сам.', 'icon' => 'images-alt2', 'switch' => true ],
 	'image-alt'   => [ 'name' => 'Описание фото', 'text' => 'У главного фото без описания (alt) подставляется название записи.', 'icon' => 'editor-textcolor', 'switch' => true ],
 	'comments'    => [ 'name' => 'Без комментариев', 'text' => 'Комментарии закрыты и скрыты на всём сайте. Старые не удаляются.', 'icon' => 'admin-comments', 'switch' => true ],
+	'unused-images' => [ 'name' => 'Неиспользуемые фото', 'text' => 'Кнопка на этой странице находит фото, которых нет на сайте. Ничего не удаляет.', 'icon' => 'search', 'switch' => true ],
 	'acf'         => [ 'name' => 'Поля ACF', 'text' => 'Структура полей хранится в файлах плагина. На рабочем сайте меню ACF скрыто.', 'icon' => 'database', 'switch' => false ],
 ];
 

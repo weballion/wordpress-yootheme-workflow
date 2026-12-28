@@ -35,6 +35,15 @@
 .site-dash__tasks .is-done .dashicons { color: #008a20; }
 .site-dash__tasks .is-waiting .dashicons { color: #996800; }
 
+.site-dash__help { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 12px 32px; margin: 12px 0 16px; }
+.site-dash__help ul { margin: 6px 0 0 18px; color: #646970; list-style: disc; }
+.site-dash__help li { margin: 0 0 4px; }
+
+.site-dash__images { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 12px 0 16px; }
+.site-dash__images li { margin: 0; overflow-wrap: anywhere; }
+.site-dash__images img { display: block; width: 100%; height: 110px; margin-bottom: 6px; border-radius: 4px; background: #f0f0f1; object-fit: cover; }
+.site-dash__images small { display: block; color: #646970; }
+
 .site-dash__modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .site-dash__module { position: relative; display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; text-align: center; }
 .site-dash__module > .dashicons { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 20px; border-radius: 4px; background: #f0f0f1; color: #646970; font-size: 24px; }
