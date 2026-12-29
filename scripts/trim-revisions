@@ -1,0 +1,15 @@
+#!/bin/bash
+# Old page versions above the limit: count them and, with --apply, delete. Without --apply changes nothing.
+#
+# Usage, from the WordPress root: <skill>/scripts/trim-revisions [@prod] [--apply]
+TARGET=""; APPLY=""
+for arg in "$@"; do
+	case "$arg" in
+		@*) TARGET="$arg" ;;
+		--apply) APPLY=apply ;;
+		*) echo "Нужно, из корня WordPress: trim-revisions [@prod] [--apply]" >&2; exit 1 ;;
+	esac
+done
+[[ -f wp-load.php ]] || { echo "Запускать из корня WordPress" >&2; exit 1; }
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec "$DIR/wp" ${TARGET:+"$TARGET"} eval-file - $APPLY < "$DIR/lib/trim-revisions.php"

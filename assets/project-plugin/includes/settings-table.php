@@ -28,13 +28,18 @@ function site_project_settings(): array {
 }
 
 /**
- * Limit of page revisions.
+ * Limit of page revisions, how many are stored and how many are above the limit. Autosaves are not counted.
  */
 function site_project_revisions(): string {
-	if ( true === WP_POST_REVISIONS || (int) WP_POST_REVISIONS < 0 ) {
-		return 'без ограничения';
+	global $wpdb;
+	$keep  = true === WP_POST_REVISIONS ? -1 : (int) WP_POST_REVISIONS;
+	$limit = $keep < 0 ? 'без ограничения' : ( $keep ? "не больше $keep" : 'не хранятся' );
+	$rows  = $wpdb->get_results( "SELECT COUNT(*) AS number, SUM( LENGTH( post_content ) ) AS size FROM $wpdb->posts WHERE post_type = 'revision' AND post_name NOT LIKE '%-autosave-v1' GROUP BY post_parent" );
+	if ( ! $rows ) {
+		return $limit;
 	}
-	return (int) WP_POST_REVISIONS ? 'не больше ' . (int) WP_POST_REVISIONS : 'не хранятся';
+	$extra = $keep < 0 ? 0 : array_sum( array_map( fn( $row ) => max( 0, $row->number - $keep ), $rows ) );
+	return $limit . '; сейчас ' . array_sum( array_column( $rows, 'number' ) ) . ', около ' . ( size_format( array_sum( array_column( $rows, 'size' ) ) ) ?: '0 B' ) . ( $extra ? ", лишних $extra" : '' );
 }
 
 /**
