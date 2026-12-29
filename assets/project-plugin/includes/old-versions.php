@@ -52,7 +52,20 @@ function site_project_old_versions_card(): void {
 		wp_nonce_field( 'site_project_old_versions', '_wpnonce', false );
 		printf( '<p><label><input type="checkbox" name="backup" value="1" required> Свежий бэкап базы есть</label></p><button class="button">Удалить старые версии%s</button></form>', $left > SITE_PROJECT_VERSIONS_BATCH ? ', по ' . SITE_PROJECT_VERSIONS_BATCH : '' );
 	}
-	site_checklist_prompt_field( site_project_old_versions_prompt(), 'Очистить на проде — запрос для Claude:' );
+	site_project_old_versions_needs();
+	echo '</div>';
+}
+
+/**
+ * Notice: what cleaning of the live site needs, with the request for Claude.
+ */
+function site_project_old_versions_needs(): void {
+	echo '<div class="site-dash__notice"><p><b>Что нужно для очистки прода</b></p><ul>';
+	echo '<li><b>Есть SSH и WP-CLI:</b> Claude удалит всё сам одной командой, нажимать ничего не нужно.</li>';
+	echo '<li><b>SSH нет:</b> этот плагин на проде, кнопку нажимаете там вы. Для строки в <code>wp-config.php</code> нужен SFTP или администратор хостинга.</li>';
+	echo '<li><b>В обоих случаях:</b> свежий бэкап базы прода.</li></ul>';
+	printf( '<p>Сейчас доступ к проду: <b>%s</b>.</p>', esc_html( SITE_PROJECT_ACCESS_TYPES[ SITE_PROJECT_ACCESS ][0] ?? 'не указан' ) );
+	site_checklist_prompt_field( site_project_old_versions_prompt(), 'Запрос для Claude:' );
 	echo '</div>';
 }
 
