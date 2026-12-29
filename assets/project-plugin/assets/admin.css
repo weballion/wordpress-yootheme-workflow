@@ -72,3 +72,13 @@
 .site-dash__copy .dashicons, .site-dash__tasks .site-dash__copy .dashicons { color: #2271b1; }
 .site-dash__copy .dashicons-yes, .site-dash__tasks .site-dash__copy .dashicons-yes { color: #008a20; }
 .site-dash__label { margin: 8px 0 0; font-weight: 600; }
+
+.site-dash__scroll { margin-bottom: 10px; overflow-x: auto; }
+.site-dash__speed { width: 100%; min-width: 720px; border-collapse: collapse; }
+.site-dash__speed th, .site-dash__speed td { padding: 6px 10px; border-bottom: 1px solid #f0f0f1; font-weight: 400; text-align: left; vertical-align: top; }
+.site-dash__speed th[scope="col"] { color: #646970; }
+.site-dash__speed tr:hover td, .site-dash__speed tr:hover th[scope="row"] { background: #f0f6fc; }
+.site-dash__speed th small { display: block; color: #646970; }
+.site-dash__speed .is-good { color: #007017; }
+.site-dash__speed .is-middle { color: #8a5a00; }
+.site-dash__speed .is-poor, .site-dash__error { color: #b32d2e; }

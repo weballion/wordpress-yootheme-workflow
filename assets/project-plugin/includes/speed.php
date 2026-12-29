@@ -1,0 +1,93 @@
+<?php
+/**
+ * Speed of pages on a phone: measurements and the "Обновить" button.
+ * Two sources: speed.json of the plugin, written by scripts/speed of the skill, and the button, which asks PageSpeed
+ * Insights of Google and keeps results in the database. The button needs the constant PAGESPEED_KEY in wp-config.php.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const SITE_PROJECT_SPEED_OPTION  = 'site_project_speed';
+const SITE_PROJECT_SPEED_HISTORY = 5;
+
+add_action( 'admin_post_site_project_speed', 'site_project_speed_update' );
+
+/**
+ * Measurements by page, old first: the very first one and the last five.
+ */
+function site_project_speed_pages(): array {
+	$file  = SITE_PROJECT_DIR . '/speed.json';
+	$rows  = is_readable( $file ) ? (array) json_decode( file_get_contents( $file ), true ) : [];
+	$rows  = array_merge( $rows, (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ) );
+	$pages = [];
+	usort( $rows, fn( $a, $b ) => $a['time'] <=> $b['time'] );
+	foreach ( $rows as $row ) {
+		$pages[ $row['url'] ][] = $row;
+	}
+	return array_map( 'site_project_speed_trim', $pages );
+}
+
+/**
+ * The first measurement stays: it is the one "before the work".
+ */
+function site_project_speed_trim( array $rows ): array {
+	return count( $rows ) > SITE_PROJECT_SPEED_HISTORY + 1 ? [ $rows[0], ...array_slice( $rows, -SITE_PROJECT_SPEED_HISTORY ) ] : $rows;
+}
+
+/**
+ * Whether Google can measure this page by the button.
+ */
+function site_project_speed_can_update( string $url ): bool {
+	return defined( 'PAGESPEED_KEY' ) && PAGESPEED_KEY && ! preg_match( '/(^|\.)(local|test|localhost)$/', (string) wp_parse_url( $url, PHP_URL_HOST ) );
+}
+
+/**
+ * Handle the button: only pages that were measured before.
+ */
+function site_project_speed_update(): void {
+	check_admin_referer( 'site_project_speed' );
+	$url = esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) );
+	if ( ! current_user_can( 'manage_options' ) || ! isset( site_project_speed_pages()[ $url ] ) || ! site_project_speed_can_update( $url ) ) {
+		wp_die( 'Недостаточно прав или эту страницу нельзя измерить.', '', [ 'response' => 403 ] );
+	}
+	$row = site_project_speed_ask_google( $url );
+	if ( is_string( $row ) ) {
+		set_transient( 'site_project_speed_error', $row, MINUTE_IN_SECONDS );
+	} else {
+		$rows   = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => $old['url'] === $url ) );
+		$others = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => $old['url'] !== $url ) );
+		update_option( SITE_PROJECT_SPEED_OPTION, [ ...$others, ...site_project_speed_trim( [ ...$rows, $row ] ) ], false );
+	}
+	wp_safe_redirect( admin_url( 'admin.php?page=site-project-core#speed' ) );
+	exit;
+}
+
+/**
+ * One measurement by PageSpeed Insights, or the text of the error.
+ */
+function site_project_speed_ask_google( string $url ): array|string {
+	$response = wp_remote_get(
+		'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?' . http_build_query( [ 'url' => $url, 'strategy' => 'mobile', 'category' => 'performance', 'key' => PAGESPEED_KEY ] ),
+		[ 'timeout' => 90 ]
+	);
+	if ( is_wp_error( $response ) ) {
+		return 'Google не ответил: ' . str_replace( PAGESPEED_KEY, '…', $response->get_error_message() );
+	}
+	$data  = json_decode( wp_remote_retrieve_body( $response ), true );
+	$score = $data['lighthouseResult']['categories']['performance']['score'] ?? null;
+	if ( null === $score ) {
+		return 'Google не измерил страницу: ' . str_replace( PAGESPEED_KEY, '…', $data['error']['message'] ?? $data['lighthouseResult']['runtimeError']['message'] ?? 'причина не указана' );
+	}
+	$value = fn( $id ) => $data['lighthouseResult']['audits'][ $id ]['numericValue'] ?? null;
+	return [
+		'time'   => time(),
+		'label'  => '',
+		'source' => 'google',
+		'url'    => $url,
+		'score'  => (int) round( $score * 100 ),
+		'lcp'    => $value( 'largest-contentful-paint' ),
+		'cls'    => $value( 'cumulative-layout-shift' ),
+		'tbt'    => $value( 'total-blocking-time' ),
+		'ttfb'   => $value( 'server-response-time' ),
+	];
+}

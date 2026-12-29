@@ -24,6 +24,7 @@ function site_project_page(): void {
 	<div class="wrap site-dash">
 		<h1>Site Project <small>версия <?php echo esc_html( get_plugin_data( SITE_PROJECT_DIR . '/site-project-core.php', false, false )['Version'] ); ?></small></h1>
 		<?php site_project_settings_card(); ?>
+		<?php function_exists( 'site_project_speed_card' ) && site_project_speed_card(); ?>
 		<?php site_project_modules_cards(); ?>
 		<?php function_exists( 'site_project_unused_images_card' ) && site_project_unused_images_card(); ?>
 		<?php function_exists( 'site_project_old_versions_card' ) && site_project_old_versions_card(); ?>

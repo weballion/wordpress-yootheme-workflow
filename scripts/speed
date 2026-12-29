@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// Speed of pages on a phone by Lighthouse, the engine of PageSpeed Insights: no key, runs on this computer.
+// Changes nothing on the site. Keeps results in .claude/speed.json and copies them to the project plugin.
+//
+// Usage, from the WordPress root: <skill>/scripts/speed [<url> ...] [--label="до работ"]
+//   (nothing)  show the saved results and copy them to the plugin
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+
+const RUNS = 3;
+const HISTORY = 5; // Last measurements of a page; the very first one is kept too.
+const FILE = '.claude/speed.json';
+const args = process.argv.slice(2);
+const label = args.find( ( arg ) => arg.startsWith( '--label=' ) )?.slice( 8 ) ?? '';
+const urls = args.filter( ( arg ) => ! arg.startsWith( '--' ) );
+
+const fail = ( text ) => {
+	console.error( text );
+	process.exit( 1 );
+};
+existsSync( 'wp-load.php' ) || fail( 'Запускать из корня WordPress' );
+const wrong = args.find( ( arg ) => arg.startsWith( '--' ) ? ! arg.startsWith( '--label=' ) : ! /^https?:\/\/[^\s?#]+$/.test( arg ) );
+wrong && fail( `Не понимаю «${ wrong }». Нужны полные адреса без параметров: https://example.com/` );
+Number( process.versions.node.split( '.' )[ 0 ] ) >= 22 || fail( 'Нужен Node.js 22.19 или новее' );
+
+let saved = existsSync( FILE ) ? JSON.parse( readFileSync( FILE, 'utf8' ) ) : [];
+// The same version as in the first measurement: another one may count the score differently.
+const version = saved[ 0 ]?.version ?? 'latest';
+
+// One run of Lighthouse: the numbers we keep.
+function run( url ) {
+	const json = execFileSync( 'npx', [
+		'--yes', `lighthouse@${ version }`, url, '--only-categories=performance', '--output=json', '--output-path=stdout', '--quiet', '--chrome-flags=--headless=new',
+	], { encoding: 'utf8', cwd: tmpdir(), maxBuffer: 1 << 28, timeout: 120000, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+	const report = JSON.parse( json );
+	const score = report.categories.performance.score;
+	if ( report.runtimeError || score === null ) {
+		throw new Error( report.runtimeError?.message ?? 'оценки нет' );
+	}
+	const value = ( id ) => report.audits[ id ]?.numericValue ?? null;
+	return {
+		version: report.lighthouseVersion,
+		score: Math.round( score * 100 ),
+		lcp: Math.round( value( 'largest-contentful-paint' ) ),
+		cls: Number( value( 'cumulative-layout-shift' )?.toFixed( 3 ) ),
+		tbt: Math.round( value( 'total-blocking-time' ) ),
+		ttfb: value( 'server-response-time' ) === null ? null : Math.round( value( 'server-response-time' ) ),
+		bytes: value( 'total-byte-weight' ),
+	};
+}
+
+let failed = 0;
+for ( const url of urls ) {
+	try {
+		// One by one: parallel runs slow each other down. The middle of three is kept.
+		const runs = Array.from( { length: RUNS }, () => run( url ) ).sort( ( a, b ) => a.score - b.score || b.lcp - a.lcp );
+		saved.push( { time: Math.round( Date.now() / 1000 ), label, source: 'computer', url, ...runs[ Math.floor( RUNS / 2 ) ], spread: [ runs[ 0 ].score, runs[ RUNS - 1 ].score ] } );
+	} catch ( error ) {
+		++failed;
+		console.error( `НЕ ИЗМЕРЕНО ${ url }: ${ String( error.stderr || error.message ).trim().split( '\n' ).slice( -3 ).join( ' ' ).slice( 0, 300 ) }` );
+	}
+}
+
+saved = saved.filter( ( row ) => {
+	const page = saved.filter( ( other ) => other.url === row.url );
+	return row === page[ 0 ] || page.indexOf( row ) >= page.length - HISTORY;
+} );
+if ( urls.length > failed ) {
+	mkdirSync( '.claude', { recursive: true } );
+	writeFileSync( FILE, JSON.stringify( saved, null, '\t' ) + '\n' );
+}
+for ( const row of saved ) {
+	console.log( `${ new Date( row.time * 1000 ).toLocaleString( 'ru' ) }  ${ row.url }${ row.label ? ` (${ row.label })` : '' }: оценка ${ row.score } [${ row.spread.join( '–' ) }], LCP ${ ( row.lcp / 1000 ).toFixed( 1 ) } с, CLS ${ row.cls }, TBT ${ row.tbt } мс, ответ сервера ${ row.ttfb ?? '—' } мс, вес ${ ( row.bytes / 1048576 ).toFixed( 1 ) } МБ` );
+}
+saved.length || console.log( 'Замеров нет' );
+
+const plugins = 'wp-content/plugins';
+for ( const name of saved.length ? readdirSync( plugins ) : [] ) {
+	if ( existsSync( `${ plugins }/${ name }/includes/speed-card.php` ) ) {
+		writeFileSync( `${ plugins }/${ name }/speed.json`, JSON.stringify( saved ) + '\n' );
+		console.log( `Скопировано в плагин ${ name }` );
+	}
+}
+process.exit( failed ? 1 : 0 );
