@@ -20,28 +20,48 @@ const SITE_PROJECT_SPEED = [
 const SITE_PROJECT_SPEED_LEVELS = [ 'good' => 'хорошо', 'middle' => 'средне', 'poor' => 'плохо' ];
 
 /**
- * The card. No measurements, no card.
+ * The card: the button and the measurements.
  */
 function site_project_speed_card(): void {
 	$pages = site_project_speed_pages();
-	if ( ! $pages ) {
-		return;
-	}
 	echo '<div class="site-dash__card" id="speed"><h2>Скорость на телефоне</h2>';
-	echo '<p class="site-dash__muted">Как в Google PageSpeed Insights. Хранятся первый замер и пять последних. Сравнивайте замеры из одного источника; разница в несколько баллов ничего не значит.</p>';
 	$error = get_transient( 'site_project_speed_error' );
 	$error && printf( '<p class="site-dash__error">%s</p>', esc_html( $error ) ) && delete_transient( 'site_project_speed_error' );
+	site_project_speed_start( array_values( array_filter( array_keys( $pages ), fn( $url ) => ! site_project_speed_is_local( $url ) ) ) );
+	$pages && print( '<p class="site-dash__muted site-speed__about">Хранятся первый замер и десять последних. Сравнивайте замеры из одного источника; разница в несколько баллов ничего не значит.</p>' );
 	array_map( 'site_project_speed_page', array_keys( $pages ), $pages );
 	echo '</div>';
 }
 
 /**
- * One page: the last measurement, the way to measure again and the history.
+ * The button. With a key the result is saved on this page, without it PageSpeed Insights opens in a new tab.
+ */
+function site_project_speed_start( array $urls ): void {
+	$key  = site_project_speed_has_key();
+	$home = home_url( '/' );
+	$url  = $urls[0] ?? ( site_project_speed_is_local( $home ) ? '' : $home );
+	printf( '<form class="site-speed__start" action="%s" %s>', esc_url( $key ? admin_url( 'admin-post.php' ) : 'https://pagespeed.web.dev/analysis' ), $key ? 'method="post" onsubmit="const b=this.querySelector(\'button\');b.disabled=true;b.textContent=\'Проверяю, до минуты…\'"' : 'method="get" target="_blank" rel="noopener"' );
+	echo $key ? '<input type="hidden" name="action" value="site_project_speed">' . wp_nonce_field( 'site_project_speed', '_wpnonce', false, false ) : '<input type="hidden" name="form_factor" value="mobile">';
+	printf( '<label for="speed-url">Страница прода</label><input id="speed-url" type="url" name="url" value="%s" placeholder="https://example.com/" list="speed-urls" required><button class="button button-primary">Запустить проверку</button><datalist id="speed-urls">', esc_attr( $url ) );
+	foreach ( $urls as $one ) {
+		printf( '<option value="%s">', esc_attr( $one ) );
+	}
+	echo '</datalist></form>';
+	if ( $key ) {
+		echo '<p class="site-dash__muted">Проверяет Google PageSpeed Insights, результат появится здесь. Это займёт до минуты.</p>';
+		return;
+	}
+	echo '<p class="site-dash__muted">Откроется отчёт Google PageSpeed Insights в новой вкладке, здесь он не сохранится. Чтобы сохранялся, нужен бесплатный ключ Google в <code>wp-config.php</code>: <code>PAGESPEED_KEY</code>.</p>';
+	site_checklist_prompt_field( 'Измерь скорость прода' . ( $urls ? ' на тех же страницах: ' . implode( ', ', $urls ) : ': главная, раздел и одна запись' ) . '. Команда scripts/speed из скила, подпись — после чего меряем. Покажи, что изменилось.', 'Измерить и сохранить здесь — запрос для Claude:' );
+}
+
+/**
+ * One page: the last measurement and the history.
  */
 function site_project_speed_page( string $url, array $rows ): void {
 	printf( '<section class="site-speed"><h3><a href="%s">%s</a></h3>', esc_url( $url ), esc_html( $url ) );
+	site_project_speed_is_local( $url ) && print( '<p class="site-dash__muted">Это локальный сайт: о скорости прода числа не говорят.</p>' );
 	site_project_speed_report( end( $rows ) );
-	site_project_speed_again( $url );
 	count( $rows ) > 1 && site_project_speed_history( array_reverse( $rows ) );
 	echo '</section>';
 }
@@ -69,23 +89,6 @@ function site_project_speed_report( array $row ): void {
 		);
 	}
 	echo '</div>';
-}
-
-/**
- * The "Обновить" button, or a request for Claude when Google cannot measure the page.
- */
-function site_project_speed_again( string $url ): void {
-	if ( site_project_speed_is_local( $url ) ) {
-		echo '<p class="site-dash__muted">Это локальный сайт: о скорости прода числа не говорят. Новые замеры — только на проде.</p>';
-		return;
-	}
-	if ( ! site_project_speed_can_update( $url ) ) {
-		site_checklist_prompt_field( "Обнови замер скорости страницы $url: scripts/speed из скила, подпись — после чего меряем. Покажи, что изменилось.", 'Измерить снова — запрос для Claude:' );
-		return;
-	}
-	printf( '<form method="post" action="%s" onsubmit="const b=this.querySelector(\'button\');b.disabled=true;b.textContent=\'Измеряю, до минуты…\'"><input type="hidden" name="action" value="site_project_speed"><input type="hidden" name="url" value="%s">', esc_url( admin_url( 'admin-post.php' ) ), esc_attr( $url ) );
-	wp_nonce_field( 'site_project_speed', '_wpnonce', false );
-	echo '<button class="button">Обновить</button></form>';
 }
 
 /**

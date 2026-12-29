@@ -1,19 +1,19 @@
 <?php
 /**
- * Speed of pages on a phone: measurements and the "Обновить" button.
+ * Speed of pages on a phone: measurements and the "Запустить проверку" button.
  * Two sources: speed.json of the plugin, written by scripts/speed of the skill, and the button, which asks PageSpeed
- * Insights of Google and keeps results in the database. The button needs the constant PAGESPEED_KEY in wp-config.php.
+ * Insights of Google and keeps results in the database. For that it needs the constant PAGESPEED_KEY in wp-config.php.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 const SITE_PROJECT_SPEED_OPTION  = 'site_project_speed';
-const SITE_PROJECT_SPEED_HISTORY = 5;
+const SITE_PROJECT_SPEED_HISTORY = 10;
 
 add_action( 'admin_post_site_project_speed', 'site_project_speed_update' );
 
 /**
- * Measurements by page, old first: the very first one and the last five.
+ * Measurements by page, old first: the very first one and the last ten.
  */
 function site_project_speed_pages(): array {
 	$file  = SITE_PROJECT_DIR . '/speed.json';
@@ -42,20 +42,25 @@ function site_project_speed_is_local( string $url ): bool {
 }
 
 /**
- * Whether Google can measure this page by the button.
+ * With a key the button saves the result here, without it Google shows the report in a new tab.
  */
-function site_project_speed_can_update( string $url ): bool {
-	return defined( 'PAGESPEED_KEY' ) && PAGESPEED_KEY && ! site_project_speed_is_local( $url );
+function site_project_speed_has_key(): bool {
+	return defined( 'PAGESPEED_KEY' ) && PAGESPEED_KEY;
 }
 
 /**
- * Handle the button: only pages that were measured before.
+ * Handle the button: any page on the internet, usually of the live site.
  */
 function site_project_speed_update(): void {
 	check_admin_referer( 'site_project_speed' );
-	$url = esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) );
-	if ( ! current_user_can( 'manage_options' ) || ! isset( site_project_speed_pages()[ $url ] ) || ! site_project_speed_can_update( $url ) ) {
-		wp_die( 'Недостаточно прав или эту страницу нельзя измерить.', '', [ 'response' => 403 ] );
+	if ( ! current_user_can( 'manage_options' ) || ! site_project_speed_has_key() ) {
+		wp_die( 'Недостаточно прав или нет ключа Google.', '', [ 'response' => 403 ] );
+	}
+	$url = esc_url_raw( trim( wp_unslash( $_POST['url'] ?? '' ) ), [ 'http', 'https' ] );
+	if ( ! wp_parse_url( $url, PHP_URL_HOST ) || site_project_speed_is_local( $url ) ) {
+		set_transient( 'site_project_speed_error', 'Нужен полный адрес страницы прода: https://example.com/. Локальный сайт Google не видит.', MINUTE_IN_SECONDS );
+		wp_safe_redirect( admin_url( 'admin.php?page=site-project-core#speed' ) );
+		exit;
 	}
 	$row = site_project_speed_ask_google( $url );
 	if ( is_string( $row ) ) {

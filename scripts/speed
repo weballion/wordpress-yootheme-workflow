@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 
 const RUNS = 3;
-const HISTORY = 5; // Last measurements of a page; the very first one is kept too.
+const HISTORY = 10; // Last measurements of a page; the very first one is kept too.
 const FILE = '.claude/speed.json';
 const args = process.argv.slice(2);
 const label = args.find( ( arg ) => arg.startsWith( '--label=' ) )?.slice( 8 ) ?? '';

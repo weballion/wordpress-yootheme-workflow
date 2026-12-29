@@ -90,6 +90,10 @@
 .site-speed .is-middle { --mark: #ffa400; --text: #b84100; }
 .site-speed .is-poor { --mark: #ff4e42; --text: #d00c00; }
 .site-speed .is-none { --mark: #c3c4c7; --text: #646970; }
+.site-speed__start { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.site-speed__start label { flex-basis: 100%; font-weight: 600; }
+.site-speed__start input[type="url"] { flex: 0 1 420px; min-width: 0; }
+.site-dash__card > .site-speed__about { margin-top: 16px; }
 .site-speed__top { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin: 16px 0; }
 .site-speed__top strong { font-size: 18px; }
 .site-speed__top p { margin: 6px 0; }
