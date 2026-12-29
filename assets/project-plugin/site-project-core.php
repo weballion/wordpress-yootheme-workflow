@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Project Core
  * Description: Данные и логика сайта, не зависящие от темы. Внешний вид — в дочерней теме.
- * Version: 0.1.0
+ * Version: 0.6.0
  * Requires PHP: 8.1
  * Update URI: false
  */
@@ -10,11 +10,6 @@
 defined( 'ABSPATH' ) || exit;
 
 const SITE_PROJECT_DIR = __DIR__;
-
-/**
- * Version of the skill this plugin was made or last updated from. Version above counts the changes of this site.
- */
-const SITE_PROJECT_TEMPLATE = '0.9.27';
 
 /**
  * Modules: file in includes/ => card on the project page. "switch": can be turned off there.

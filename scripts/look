@@ -36,11 +36,9 @@ echo "- наши правила: ${own:-нет}, в скиле: $(rules "$SKILL/
 checklist=$(ls wp-content/plugins/*/includes/checklist/checklist.php 2>/dev/null | head -n 1)
 echo "- чек-лист в плагине проекта: ${checklist:+$(cut -d/ -f3 <<<"$checklist") }$([[ -n "$checklist" ]] && version "$checklist" || echo нет), в скиле: $(version "$SKILL/assets/project-plugin/includes/checklist/checklist.php")"
 
-template() { sed -nE "s/^const [A-Z0-9_]+_TEMPLATE = '([0-9.]+)';.*/\1/p" "$@" 2>/dev/null | head -n 1; }
 if [[ -n "$checklist" ]]; then
 	core=${checklist%/includes/checklist/checklist.php}
-	made=$(template "$core"/*.php)
-	echo "- плагин проекта: $(basename "$core") $(version "$core/$(basename "$core").php"), заготовка: ${made:-до 0.9.27}, в скиле: $(template "$SKILL/assets/project-plugin/site-project-core.php")"
+	echo "- плагин проекта: $(basename "$core") $(version "$core/$(basename "$core").php"), в скиле: $(version "$SKILL/assets/project-plugin/site-project-core.php")"
 fi
 
 if [[ -f wp-load.php ]]; then

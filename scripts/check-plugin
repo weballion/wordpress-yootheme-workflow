@@ -1,21 +1,15 @@
 #!/bin/sh
-# Refuse a commit that changes the project plugin but not the version of its template, or the code of the checklist
-# module but not its Version.
-dir=assets/project-plugin/includes/checklist
-main=$dir/checklist.php
+# Refuse a commit that changes the project plugin but not its Version, or the checklist module but not its own Version.
 git rev-parse -q --verify HEAD >/dev/null || exit 0
-git cat-file -e "HEAD:$main" 2>/dev/null || exit 0
-core=assets/project-plugin/site-project-core.php
-if ! git diff --cached --quiet -- assets/project-plugin; then
-	skill=$(git show :CHANGELOG.md | sed -nE 's/^## ([0-9.]+) .*/\1/p' | head -n 1)
-	if ! git show ":$core" | grep -qF "_TEMPLATE = '$skill';"; then
-		echo "check-plugin: the project plugin changed, set SITE_PROJECT_TEMPLATE to $skill in $core" >&2
-		exit 1
-	fi
-fi
-git diff --cached --quiet -- "$dir" && exit 0
-if git diff --cached -U0 -- "$main" | grep -q '^+ \* Version:'; then
-	exit 0
-fi
-echo "check-plugin: $dir changed, raise Version in $main" >&2
-exit 1
+
+# raised <folder> <main file>
+raised() {
+	git cat-file -e "HEAD:$2" 2>/dev/null || return 0
+	git diff --cached --quiet -- "$1" && return 0
+	git diff --cached -U0 -- "$2" | grep -q '^+ \* Version:' && return 0
+	echo "check-plugin: $1 changed, raise Version in $2" >&2
+	return 1
+}
+
+raised assets/project-plugin assets/project-plugin/site-project-core.php || exit 1
+raised assets/project-plugin/includes/checklist assets/project-plugin/includes/checklist/checklist.php
