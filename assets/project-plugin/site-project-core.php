@@ -25,6 +25,7 @@ const SITE_PROJECT_MODULES = [
 
 require SITE_PROJECT_DIR . '/includes/checklist/checklist.php';
 require SITE_PROJECT_DIR . '/includes/modules.php';
+require SITE_PROJECT_DIR . '/includes/access.php';
 
 foreach ( array_filter( array_keys( SITE_PROJECT_MODULES ), 'site_project_module_is_on' ) as $site_project_module ) {
 	require SITE_PROJECT_DIR . "/includes/$site_project_module.php";
@@ -34,4 +35,5 @@ if ( is_admin() ) {
 	require SITE_PROJECT_DIR . '/includes/settings-table.php';
 	require SITE_PROJECT_DIR . '/includes/cache.php';
 	require SITE_PROJECT_DIR . '/includes/admin-page.php';
+	site_project_has_commands() || require SITE_PROJECT_DIR . '/includes/old-versions.php';
 }

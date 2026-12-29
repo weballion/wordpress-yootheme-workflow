@@ -86,7 +86,7 @@ function site_checklist_section( string $name, array $tasks ): void {
  * Text for output: escaped, `words in backticks` as code, the labels of a note in bold.
  */
 function site_checklist_html( string $text ): string {
-	return preg_replace( [ '/`([^`]+)`/', '/^(Решение|Размеры|Минусы|Проверка):/u' ], [ '<code>$1</code>', '<b>$1:</b>' ], esc_html( $text ) );
+	return preg_replace( [ '/`([^`]+)`/', '/^(Решение|Без SSH|Размеры|Минусы|Проверка):/u' ], [ '<code>$1</code>', '<b>$1:</b>' ], esc_html( $text ) );
 }
 
 /**
@@ -96,7 +96,7 @@ function site_checklist_row( string $id, array $task ): void {
 	$status = SITE_CHECKLIST_STATUSES[ $task['status'] ];
 	$notes  = site_checklist_is_closed( $task )
 		? [ implode( ', ', array_filter( [ $status, $task['date'] ] ) ) . ( $task['result'] ? ': ' . $task['result'] : '' ) ]
-		: [ ...preg_split( '/\s+(?=(?:Решение|Размеры|Минусы|Проверка): )/u', $task['note'] ), 'waiting' === $task['status'] ? implode( ': ', array_filter( [ $status, $task['result'] ] ) ) : '' ];
+		: [ ...preg_split( '/\s+(?=(?:Решение|Без SSH|Размеры|Минусы|Проверка): )/u', $task['note'] ), 'waiting' === $task['status'] ? implode( ': ', array_filter( [ $status, $task['result'] ] ) ) : '' ];
 	printf(
 		'<li class="is-%s"><span class="dashicons dashicons-%s" title="%s"></span><div>%s',
 		esc_attr( $task['status'] ),
@@ -131,11 +131,13 @@ function site_checklist_prompt( string $id, array $task ): string {
 	if ( SITE_CHECKLIST_HOSTING === $task['section'] && in_array( $task['status'], [ 'open', 'advice' ], true ) ) {
 		return "Подготовь запрос администратору хостинга по пункту чек-листа сайта: $name.$why" . SITE_CHECKLIST_LETTER;
 	}
+	$access = apply_filters( 'site_checklist_access', '' );
+	$access = $access ? " Доступ к проду: $access." : '';
 	return match ( $task['status'] ) {
-		'open'    => "Выполни задачу из чек-листа сайта: $name.$why Сначала проверь, как сейчас, и коротко покажи, что сделаешь. Нужны мой выбор или доступ — спроси. После моего согласия выполни, проверь результат и закрой задачу с итогом.",
-		'waiting' => "Задача из чек-листа сайта ждёт ответа: $name." . ( $task['result'] ? " Чего ждём: {$task['result']}." : '' ) . ' Проверь, можно ли продолжить. Ответа нет — подготовь короткое напоминание.',
-		'advice'  => "Расскажи о рекомендации из чек-листа сайта: $name.$why Что это даст именно этому сайту, чего стоит и есть ли минусы? Соглашусь — выполни и обнови чек-лист.",
-		'done'    => "Проверь, что сделанное по чек-листу сайта всё ещё работает: $name. Ничего не меняй, покажи результат. Если сломалось — верни задачу в работу.",
+		'open'    => "Выполни задачу из чек-листа сайта: $name.$why Сначала проверь, как сейчас, и коротко покажи, что сделаешь. Нужны мой выбор или доступ — спроси. После моего согласия выполни, проверь результат и закрой задачу с итогом.$access",
+		'waiting' => "Задача из чек-листа сайта ждёт ответа: $name." . ( $task['result'] ? " Чего ждём: {$task['result']}." : '' ) . ' Проверь, можно ли продолжить. Ответа нет — подготовь короткое напоминание.' . $access,
+		'advice'  => "Расскажи о рекомендации из чек-листа сайта: $name.$why Что это даст именно этому сайту, чего стоит и есть ли минусы? Соглашусь — выполни и обнови чек-лист.$access",
+		'done'    => "Проверь, что сделанное по чек-листу сайта всё ещё работает: $name. Ничего не меняй, покажи результат. Если сломалось — верни задачу в работу.$access",
 		default   => "Пересмотри отклонённую задачу из чек-листа сайта: $name. Нужна ли она сейчас? Если да, верни её в список и предложи, как сделать.",
 	};
 }

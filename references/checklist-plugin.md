@@ -144,6 +144,8 @@ wp option update <префикс>_modules_on '["image-limit","image-sizes","imag
 
 Задачи лежат в базе и остаются. На прод — вместе с переносом кода; `push-code` покажет, если функции там включены другие.
 
+**Добавить доступ к проду и кнопку старых версий** в плагин, созданный до скила 0.9.24: из такого же образца взять `includes/access.php` и `includes/old-versions.php`, строки с ними в `<slug>-core.php`, вывод карточки в `includes/admin-page.php`, строки «Доступ к проду» и «Версии страницы» в `includes/settings-table.php`; папку `includes/checklist/` — до 1.8.2. Затем поставить отметку — [start.md](start.md), «Отметка о доступе».
+
 **Добавить функцию «Неиспользуемые фото»** в плагин, созданный до скила 0.9.21: из такого же образца взять `includes/unused-images.php`, `includes/unused-images-card.php` и `assets/admin.css`, перенести строку модуля в `<slug>-core.php`, пояснение в `includes/module-details.php` и вывод блока в `includes/admin-page.php`, затем включить. Своё в этих файлах сохранить.
 
 Когда менять список, журнал и документы — `SKILL.md`, «После каждого изменения». Сверх этого:

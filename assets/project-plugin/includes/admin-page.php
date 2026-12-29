@@ -26,6 +26,7 @@ function site_project_page(): void {
 		<?php site_project_settings_card(); ?>
 		<?php site_project_modules_cards(); ?>
 		<?php function_exists( 'site_project_unused_images_card' ) && site_project_unused_images_card(); ?>
+		<?php function_exists( 'site_project_old_versions_card' ) && site_project_old_versions_card(); ?>
 		<?php site_checklist_card(); ?>
 	</div>
 	<?php

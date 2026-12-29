@@ -24,6 +24,7 @@ function site_project_settings(): array {
 		'Тема'                => [ wp_get_theme()->get( 'Name' ) . ( is_child_theme() ? ', дочерняя' : ', не дочерняя' ), 'Внешний вид → Темы' ],
 		'Новые фото'          => [ $threshold ? "уменьшаются до $threshold px" : 'не уменьшаются', 'Функции плагина' ],
 		'Миниатюры'           => [ implode( ', ', array_keys( $sizes ) ) ?: 'не создаются', 'Функции плагина' ],
+		'Доступ к проду'      => [ SITE_PROJECT_ACCESS_TYPES[ SITE_PROJECT_ACCESS ][0] ?? 'не указан', 'Записывает Claude: от него зависит, что можно сделать командами' ],
 	] + site_project_yootheme();
 }
 
