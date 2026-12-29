@@ -9,6 +9,16 @@
 .site-dash__card > p { margin: 0 0 8px; }
 .site-dash__card > h2 { margin: 0 0 12px; font-size: 16px; }
 .site-dash__card > h3 { display: flex; justify-content: space-between; margin: 20px 0 6px; font-size: 14px; }
+.site-dash__toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.site-dash__toggle::after { flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid #646970; border-width: 0 2px 2px 0; content: ""; transform: rotate(45deg); transition: transform .2s; }
+.site-dash__toggle:hover, .site-dash__toggle:hover::after { border-color: #2271b1; color: #2271b1; }
+.site-dash__toggle:focus-visible { outline: 2px solid #2271b1; outline-offset: 4px; }
+.site-dash__card > h2 .site-dash__toggle { width: calc(100% + 40px); padding: 16px 20px; margin: -16px -20px; }
+.is-closed > .site-dash__toggle::after { margin: 0 6px 0 0; transform: rotate(-45deg); }
+.site-dash__card > h2.is-closed { margin-bottom: 0; }
+.site-dash > h2.is-closed { padding: 16px 20px; margin: 0 0 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; font-size: 16px; }
+.site-dash > h2.is-closed .site-dash__toggle { width: calc(100% + 40px); padding: 16px 20px; margin: -16px -20px; }
+.site-dash__card > h2.is-closed ~ *, .site-dash > h2.is-closed + .site-dash__modules { display: none; }
 .site-dash__muted { color: #646970; }
 
 .site-dash__settings, .site-dash__settings tbody { display: block; }

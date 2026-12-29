@@ -11,8 +11,9 @@ add_action( 'admin_menu', function () {
 
 add_action( 'admin_enqueue_scripts', function ( $hook ) {
 	if ( 'toplevel_page_site-project-core' === $hook ) {
-		$css = SITE_PROJECT_DIR . '/assets/admin.css';
-		wp_enqueue_style( 'site-project-admin', plugins_url( basename( SITE_PROJECT_DIR ) . '/assets/admin.css' ), [], filemtime( $css ) );
+		$url = plugins_url( basename( SITE_PROJECT_DIR ) . '/assets/' );
+		wp_enqueue_style( 'site-project-admin', $url . 'admin.css', [], filemtime( SITE_PROJECT_DIR . '/assets/admin.css' ) );
+		wp_enqueue_script( 'site-project-accordion', $url . 'accordion.js', [], filemtime( SITE_PROJECT_DIR . '/assets/accordion.js' ), true );
 	}
 } );
 
@@ -37,7 +38,7 @@ function site_project_page(): void {
  * Card with the settings in effect.
  */
 function site_project_settings_card(): void {
-	echo '<div class="site-dash__card"><h2>Настройки сайта</h2><table class="site-dash__settings">';
+	echo '<div class="site-dash__card" id="settings"><h2>Настройки сайта</h2><table class="site-dash__settings">';
 	foreach ( site_project_settings() as $name => [ $value, $where ] ) {
 		printf( '<tr><td>%s<small>%s</small></td><td><b>%s</b></td></tr>', esc_html( $name ), esc_html( $where ), esc_html( $value ) );
 	}
