@@ -12,6 +12,11 @@ defined( 'ABSPATH' ) || exit;
 const SITE_PROJECT_DIR = __DIR__;
 
 /**
+ * Version of the skill this plugin was made or last updated from. Version above counts the changes of this site.
+ */
+const SITE_PROJECT_TEMPLATE = '0.9.27';
+
+/**
  * Modules: file in includes/ => card on the project page. "switch": can be turned off there.
  */
 const SITE_PROJECT_MODULES = [
