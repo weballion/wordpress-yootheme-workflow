@@ -1,0 +1,17 @@
+#!/bin/bash
+# Look for foreign code on the site. Read-only: deletes and fixes nothing.
+#
+# Usage, from the WordPress root: <skill>/scripts/security-scan [@prod]
+[[ -f wp-load.php && ( $# -eq 0 || "$1" == @* ) ]] || { echo "Нужно, из корня WordPress: security-scan [@prod]" >&2; exit 1; }
+DIR="$(cd "$(dirname "$0")" && pwd)"
+site() { "$DIR/wp" ${TARGET:+"$TARGET"} "$@" --skip-plugins --skip-themes </dev/null 2>&1; }
+TARGET="$1"
+
+echo "## Файлы, версии и доступы"
+"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --skip-plugins --skip-themes < "$DIR/lib/security-scan.php" || echo "НЕ ПРОВЕРЕНО: команда не выполнилась"
+
+echo; echo "## Ядро: сверка с wordpress.org"
+site core verify-checksums
+echo; echo "## Плагины: сверка с wordpress.org (платные и свои — «не проверено»)"
+site plugin verify-checksums --all
+exit 0
