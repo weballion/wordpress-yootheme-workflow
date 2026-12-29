@@ -10,6 +10,10 @@ TARGET="$1"
 echo "## Файлы, версии и доступы"
 "$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --skip-plugins --skip-themes < "$DIR/lib/security-scan.php" || echo "НЕ ПРОВЕРЕНО: команда не выполнилась"
 
+echo; echo "## Скрытые администраторы: есть в базе, нет в списке админки"
+# With plugins and the theme: it is their code that may hide a user.
+"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --context=admin < "$DIR/lib/security-hidden.php" 2>/dev/null || echo "НЕ ПРОВЕРЕНО: сайт с плагинами не загрузился"
+
 echo; echo "## Ядро: сверка с wordpress.org"
 site core verify-checksums
 echo; echo "## Плагины: сверка с wordpress.org (платные и свои — «не проверено»)"

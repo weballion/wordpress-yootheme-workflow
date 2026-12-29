@@ -1,7 +1,7 @@
 <?php
 /**
  * Signs of foreign code: PHP in uploads, code inside pictures, server settings in uploads, extra files in the root,
- * must-use plugins, administrators, version of YOOtheme Pro. Read-only; file contents are never printed.
+ * must-use plugins, users with full access, version of YOOtheme Pro. Read-only; file contents are never printed.
  *
  * Run by scripts/security-scan. Standalone: goes to the server through stdin.
  */
@@ -65,6 +65,53 @@ function scan_file( string $path, string $note ): string {
 	return '`' . str_replace( ABSPATH, '', $path ) . '`, ' . size_format( filesize( $path ) ) . ', ' . gmdate( 'Y-m-d', filemtime( $path ) ) . " — $note";
 }
 
+/**
+ * Users who can change the whole site: read straight from the database, so that code hiding a user has no effect.
+ * $days: dates of suspicious files, to mark users created around them.
+ */
+function scan_users( array $days ): array {
+	global $wpdb;
+	$powers = [ 'manage_options', 'create_users', 'promote_users', 'install_plugins', 'edit_plugins', 'edit_themes' ];
+	$roles  = (array) get_option( $wpdb->get_blog_prefix() . 'user_roles', [] );
+	$rows   = $wpdb->get_results( $wpdb->prepare(
+		"SELECT u.ID, u.user_login, u.user_registered, m.meta_value FROM $wpdb->users u JOIN $wpdb->usermeta m ON m.user_id = u.ID WHERE m.meta_key = %s ORDER BY u.user_registered",
+		$wpdb->get_blog_prefix() . 'capabilities'
+	) );
+	$lines  = [];
+	foreach ( $rows as $row ) {
+		$own = array_keys( array_filter( (array) @unserialize( $row->meta_value, [ 'allowed_classes' => false ] ) ) );
+		$can = $own;
+		foreach ( $own as $role ) {
+			$can = array_merge( $can, array_keys( array_filter( $roles[ $role ]['capabilities'] ?? [] ) ) );
+		}
+		$super = is_multisite() && in_array( $row->user_login, get_super_admins(), true );
+		if ( ! $super && ! array_intersect( $powers, $can ) ) {
+			continue;
+		}
+		$notes = [ implode( ', ', $own ) ];
+		if ( ! $super && ! in_array( 'administrator', $own, true ) ) {
+			$notes[] = 'ПОДОЗРИТЕЛЬНО: права администратора без этой роли';
+		}
+		foreach ( $days as $day ) {
+			if ( abs( strtotime( $day ) - strtotime( substr( $row->user_registered, 0, 10 ) ) ) <= DAY_IN_SECONDS ) {
+				$notes[] = 'ПОДОЗРИТЕЛЬНО: создан в дни подозрительных файлов';
+				break;
+			}
+		}
+		$logins = array_column( (array) get_user_meta( $row->ID, 'session_tokens', true ), 'login' );
+		if ( $logins ) {
+			$notes[] = 'последний действующий вход ' . gmdate( 'Y-m-d', max( $logins ) );
+		}
+		foreach ( (array) get_user_meta( $row->ID, '_application_passwords', true ) as $password ) {
+			if ( isset( $password['name'] ) ) {
+				$notes[] = "пароль приложения «{$password['name']}» от " . gmdate( 'Y-m-d', $password['created'] ) . ( $password['last_used'] ? ', использован ' . gmdate( 'Y-m-d', $password['last_used'] ) : ', не использован' );
+			}
+		}
+		$lines[] = "`{$row->user_login}` (ID {$row->ID}), с " . substr( $row->user_registered, 0, 10 ) . ' — ' . implode( '; ', $notes );
+	}
+	return $lines;
+}
+
 $root   = wp_get_upload_dir()['basedir'];
 $php    = [];
 $images = [];
@@ -120,7 +167,8 @@ scan_section( 'Код внутри картинок', $images );
 scan_section( 'Настройки сервера в uploads', $server );
 scan_section( 'Лишние PHP-файлы в корне и wp-content', array_map( fn( $path ) => scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), array_values( $extra ) ) );
 scan_section( 'mu-plugins', array_map( fn( $file, $data ) => "`$file`" . ( $data['Name'] ? " — {$data['Name']}" : '' ) . ( $data['Author'] ? ', ' . wp_strip_all_tags( $data['Author'] ) : '' ), array_keys( get_mu_plugins() ), get_mu_plugins() ) );
-scan_section( 'Администраторы', array_map( fn( $user ) => "`{$user->user_login}`, с " . substr( $user->user_registered, 0, 10 ), get_users( [ 'role' => 'administrator', 'orderby' => 'registered' ] ) ) );
+preg_match_all( '/, (\d{4}-\d\d-\d\d) — ПОДОЗРИТЕЛЬНО/', implode( "\n", array_merge( $php, $images, $server ) ), $dates );
+scan_section( 'Пользователи с правами администратора', scan_users( array_unique( $dates[1] ) ) );
 if ( $closed ) {
 	scan_section( 'НЕ ПРОВЕРЕНО, нет доступа', $closed );
 }
