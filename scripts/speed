@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Speed of pages on a phone by Lighthouse, the engine of PageSpeed Insights: no key, runs on this computer.
+// Speed of pages of the live site on a phone by Lighthouse, the engine of PageSpeed Insights: no key, runs on this computer.
 // Changes nothing on the site. Keeps results in .claude/speed.json and copies them to the project plugin.
 //
 // Usage, from the WordPress root: <skill>/scripts/speed [<url> ...] [--label="до работ"]
@@ -22,6 +22,8 @@ const fail = ( text ) => {
 existsSync( 'wp-load.php' ) || fail( 'Запускать из корня WordPress' );
 const wrong = args.find( ( arg ) => arg.startsWith( '--' ) ? ! arg.startsWith( '--label=' ) : ! /^https?:\/\/[^\s?#]+$/.test( arg ) );
 wrong && fail( `Не понимаю «${ wrong }». Нужны полные адреса без параметров: https://example.com/` );
+const local = urls.find( ( url ) => /^(localhost|\[.*|127\..*|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..*|[^.]+|.*\.(local|test|localhost))$/i.test( new URL( url ).hostname ) );
+local && fail( `${ local } — локальный сайт. Скорость меряют только на проде: здесь другие сервер и сеть` );
 Number( process.versions.node.split( '.' )[ 0 ] ) >= 22 || fail( 'Нужен Node.js 22.19 или новее' );
 
 let saved = existsSync( FILE ) ? JSON.parse( readFileSync( FILE, 'utf8' ) ) : [];

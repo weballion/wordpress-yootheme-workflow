@@ -35,10 +35,17 @@ function site_project_speed_trim( array $rows ): array {
 }
 
 /**
+ * A local site is not measured: its numbers say nothing about the live one.
+ */
+function site_project_speed_is_local( string $url ): bool {
+	return (bool) preg_match( '/(^|\.)(local|test|localhost)$/', (string) wp_parse_url( $url, PHP_URL_HOST ) );
+}
+
+/**
  * Whether Google can measure this page by the button.
  */
 function site_project_speed_can_update( string $url ): bool {
-	return defined( 'PAGESPEED_KEY' ) && PAGESPEED_KEY && ! preg_match( '/(^|\.)(local|test|localhost)$/', (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	return defined( 'PAGESPEED_KEY' ) && PAGESPEED_KEY && ! site_project_speed_is_local( $url );
 }
 
 /**

@@ -75,6 +75,10 @@ function site_project_speed_report( array $row ): void {
  * The "Обновить" button, or a request for Claude when Google cannot measure the page.
  */
 function site_project_speed_again( string $url ): void {
+	if ( site_project_speed_is_local( $url ) ) {
+		echo '<p class="site-dash__muted">Это локальный сайт: о скорости прода числа не говорят. Новые замеры — только на проде.</p>';
+		return;
+	}
 	if ( ! site_project_speed_can_update( $url ) ) {
 		site_checklist_prompt_field( "Обнови замер скорости страницы $url: scripts/speed из скила, подпись — после чего меряем. Покажи, что изменилось.", 'Измерить снова — запрос для Claude:' );
 		return;
