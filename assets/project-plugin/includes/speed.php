@@ -85,6 +85,8 @@ function site_project_speed_ask_google( string $url ): array|string {
 		'source' => 'google',
 		'url'    => $url,
 		'score'  => (int) round( $score * 100 ),
+		'fcp'    => $value( 'first-contentful-paint' ),
+		'si'     => $value( 'speed-index' ),
 		'lcp'    => $value( 'largest-contentful-paint' ),
 		'cls'    => $value( 'cumulative-layout-shift' ),
 		'tbt'    => $value( 'total-blocking-time' ),

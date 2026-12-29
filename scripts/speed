@@ -42,6 +42,8 @@ function run( url ) {
 	return {
 		version: report.lighthouseVersion,
 		score: Math.round( score * 100 ),
+		fcp: Math.round( value( 'first-contentful-paint' ) ),
+		si: Math.round( value( 'speed-index' ) ),
 		lcp: Math.round( value( 'largest-contentful-paint' ) ),
 		cls: Number( value( 'cumulative-layout-shift' )?.toFixed( 3 ) ),
 		tbt: Math.round( value( 'total-blocking-time' ) ),
