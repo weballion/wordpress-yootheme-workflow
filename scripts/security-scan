@@ -1,21 +1,42 @@
 #!/bin/bash
-# Look for foreign code on the site. Read-only: deletes and fixes nothing.
+# Look for foreign code on the site: deletes and fixes nothing.
 #
-# Usage, from the WordPress root: <skill>/scripts/security-scan [@prod]
-[[ -f wp-load.php && ( $# -eq 0 || "$1" == @* ) ]] || { echo "Нужно, из корня WordPress: security-scan [@prod]" >&2; exit 1; }
+# Usage, from the WordPress root: <skill>/scripts/security-scan [@prod] [--hidden]
+#   --hidden  only the search for hidden administrators. It loads plugins and the theme as an admin page does, so their
+#             code runs, foreign code too. On a local site it is a part of the scan, on the live one a separate step.
+TARGET=""; HIDDEN=""
+for arg in "$@"; do
+	case "$arg" in
+		@*) TARGET="$arg" ;;
+		--hidden) HIDDEN=1 ;;
+		*) TARGET=wrong ;;
+	esac
+done
+[[ -f wp-load.php && "$TARGET" != wrong ]] || { echo "Нужно, из корня WordPress: security-scan [@prod] [--hidden]" >&2; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 site() { "$DIR/wp" ${TARGET:+"$TARGET"} "$@" --skip-plugins --skip-themes </dev/null 2>&1; }
-TARGET="$1"
 
-echo "## Файлы, версии и доступы"
-"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --skip-plugins --skip-themes < "$DIR/lib/security-scan.php" || echo "НЕ ПРОВЕРЕНО: команда не выполнилась"
+if [[ -z "$HIDDEN" ]]; then
+	echo "## Файлы, версии и доступы"
+	"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --skip-plugins --skip-themes < "$DIR/lib/security-scan.php" || echo "НЕ ПРОВЕРЕНО: команда не выполнилась"
+	echo
+fi
 
-echo; echo "## Скрытые администраторы: есть в базе, нет в списке админки"
-# With plugins and the theme: it is their code that may hide a user.
-"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --context=admin < "$DIR/lib/security-hidden.php" 2>/dev/null || echo "НЕ ПРОВЕРЕНО: сайт с плагинами не загрузился"
+echo "## Скрытые администраторы: есть в базе, нет в списке админки"
+if [[ -n "$TARGET" && -z "$HIDDEN" ]]; then
+	echo "НЕ ПРОВЕРЕНО: этот шаг запускает код плагинов и темы. Отдельно, после согласия: security-scan $TARGET --hidden"
+else
+	# With plugins and the theme: it is their code that may hide a user.
+	"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --context=admin < "$DIR/lib/security-hidden.php" 2>/dev/null || echo "НЕ ПРОВЕРЕНО: сайт с плагинами не загрузился"
+fi
+[[ -z "$HIDDEN" ]] || exit 0
 
-echo; echo "## Ядро: сверка с wordpress.org"
-site core verify-checksums
+echo; echo "## Ядро и корень сайта: сверка с wordpress.org"
+# Own folders of Claude and git are left out: thousands of lines. PHP in them is counted above.
+core=$(site core verify-checksums --include-root | grep -vE "should not exist: \.(claude|git)/")
+head -n 60 <<<"$core"
+lines=$(wc -l <<<"$core")
+(( lines <= 60 )) || { echo "… ещё $((lines - 60))"; tail -n 1 <<<"$core"; }
 echo; echo "## Плагины: сверка с wordpress.org (платные и свои — «не проверено»)"
 site plugin verify-checksums --all
 exit 0

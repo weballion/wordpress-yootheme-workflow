@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Project Core
  * Description: Данные и логика сайта, не зависящие от темы. Внешний вид — в дочерней теме.
- * Version: 0.6.2
+ * Version: 0.6.3
  * Requires PHP: 8.1
  * Update URI: false
  */

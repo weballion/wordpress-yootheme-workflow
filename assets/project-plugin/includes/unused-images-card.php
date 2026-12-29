@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
  */
 function site_project_unused_images_card(): void {
 	echo '<div class="site-dash__card" id="unused-images"><h2>Неиспользуемые фото</h2>';
-	echo '<p class="site-dash__muted">Ищет фото, которых нет в обложках, галереях, полях, текстах, настройках и макетах YOOtheme. Ничего не удаляет.</p>';
+	echo '<p class="site-dash__muted">Ищет фото, которых нет в обложках, галереях, полях, текстах, описаниях рубрик, комментариях, настройках и макетах YOOtheme. Ничего не удаляет.</p>';
 	site_project_unused_images_help();
 	isset( $_GET['unused-images'] ) && site_project_unused_images_list( site_project_unused_images() );
 	printf( '<a class="button" href="%s">Найти неиспользуемые фото</a></div>', esc_url( admin_url( 'admin.php?page=site-project-core&unused-images=1#unused-images' ) ) );

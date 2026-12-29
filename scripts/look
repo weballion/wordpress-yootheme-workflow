@@ -39,6 +39,9 @@ echo "- чек-лист в плагине проекта: ${checklist:+$(cut -d/
 if [[ -n "$checklist" ]]; then
 	core=${checklist%/includes/checklist/checklist.php}
 	echo "- плагин проекта: $(basename "$core") $(version "$core/$(basename "$core").php"), в скиле: $(version "$SKILL/assets/project-plugin/site-project-core.php")"
+	# The number alone is not enough: before 0.6.0 every site had its own.
+	missing=$(cd "$SKILL/assets/project-plugin" && find includes assets -type f ! -name '.*' | sort | while read -r f; do [[ -f "$OLDPWD/$core/$f" ]] || printf '%s ' "$f"; done)
+	[[ -z "$missing" ]] || echo "- в плагине проекта нет файлов заготовки: $missing"
 fi
 
 if [[ -f wp-load.php ]]; then
@@ -52,6 +55,7 @@ if [[ -f wp-load.php ]]; then
 		[[ -z "$errors" ]] || sort <<<"$errors" | uniq -c | sort -rn | head -n 5 | sed -E 's/^ *([0-9]+) (.*)/  \1 раз: \2/' | cut -c1-300
 	done
 	[[ -n "$found" ]] || echo "- файла нет: запись ошибок выключена или журнал ведёт сервер"
+	echo; echo "Файлов в uploads: $(find wp-content/uploads -type f ! -name index.php ! -name .htaccess 2>/dev/null | wc -l | tr -d ' ')"
 	echo; echo "Темы:"
 	for css in wp-content/themes/*/style.css; do
 		parent=$(sed -nE 's/^[ *]*Template: *//p' "$css" | head -n 1)

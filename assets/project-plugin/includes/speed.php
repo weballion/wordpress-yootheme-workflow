@@ -22,7 +22,7 @@ function site_project_speed_pages(): array {
 	$pages = [];
 	usort( $rows, fn( $a, $b ) => $a['time'] <=> $b['time'] );
 	foreach ( $rows as $row ) {
-		$pages[ $row['url'] ][] = $row;
+		$pages[ site_project_speed_url( $row['url'] ) ][] = $row;
 	}
 	return array_map( 'site_project_speed_trim', $pages );
 }
@@ -32,6 +32,13 @@ function site_project_speed_pages(): array {
  */
 function site_project_speed_trim( array $rows ): array {
 	return count( $rows ) > SITE_PROJECT_SPEED_HISTORY + 1 ? [ $rows[0], ...array_slice( $rows, -SITE_PROJECT_SPEED_HISTORY ) ] : $rows;
+}
+
+/**
+ * One form of an address: the site alone and the site with a slash are the same page.
+ */
+function site_project_speed_url( string $url ): string {
+	return preg_match( '~^(https?://[^/?#]+)(.*)$~i', $url, $parts ) ? strtolower( $parts[1] ) . ( $parts[2] ?: '/' ) : $url;
 }
 
 /**
@@ -62,12 +69,13 @@ function site_project_speed_update(): void {
 		wp_safe_redirect( admin_url( 'admin.php?page=site-project-core#speed' ) );
 		exit;
 	}
+	$url = site_project_speed_url( $url );
 	$row = site_project_speed_ask_google( $url );
 	if ( is_string( $row ) ) {
 		set_transient( 'site_project_speed_error', $row, MINUTE_IN_SECONDS );
 	} else {
-		$rows   = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => $old['url'] === $url ) );
-		$others = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => $old['url'] !== $url ) );
+		$rows   = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => site_project_speed_url( $old['url'] ) === $url ) );
+		$others = array_values( array_filter( (array) get_option( SITE_PROJECT_SPEED_OPTION, [] ), fn( $old ) => site_project_speed_url( $old['url'] ) !== $url ) );
 		update_option( SITE_PROJECT_SPEED_OPTION, [ ...$others, ...site_project_speed_trim( [ ...$rows, $row ] ) ], false );
 	}
 	wp_safe_redirect( admin_url( 'admin.php?page=site-project-core#speed' ) );

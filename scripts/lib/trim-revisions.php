@@ -15,7 +15,7 @@ if ( $apply && ! $limited ) {
 $size = fn() => (int) $wpdb->get_var( "SELECT SUM( LENGTH( post_content ) ) FROM $wpdb->posts WHERE post_type = 'revision'" );
 $all  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type = 'revision'" );
 $was  = $size();
-echo "Версий всего: $all, около ", size_format( $was, 1 ) ?: '0 B', '; предел: ', $limited ? WP_POST_REVISIONS : 'не задан, считаю для ' . TRIM_DEFAULT, "\n";
+echo "Версий всего: $all, около ", size_format( $was, 1 ) ?: '0 B', '; предел: ', ! $limited ? 'не задан, считаю для ' . TRIM_DEFAULT : ( (int) WP_POST_REVISIONS ?: '0, версии не хранятся. ВНИМАНИЕ: лишними считаются все, --apply удалит каждую; нужны последние — сначала поставить предел 10' ), "\n";
 
 $count = 0;
 $bytes = 0;

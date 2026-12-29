@@ -46,7 +46,7 @@ function site_project_old_versions_card(): void {
 	echo '<div class="site-dash__card" id="old-versions"><h2>Старые версии страниц</h2>';
 	$deleted && printf( '<p><b>Удалено: %d.</b> %s</p>', $deleted, $left ? 'Осталось ещё, нажмите кнопку снова.' : 'Лишних больше нет. Откройте несколько страниц и проверьте, что всё на месте.' );
 	if ( $left ) {
-		printf( '<p>Лишних на %s: <b>%d</b>. Кнопка чистит только этот сайт. У каждой страницы останутся последние версии в пределах лимита, сами страницы не изменятся. <b>Удалённое не вернуть.</b></p>', esc_html( wp_parse_url( home_url(), PHP_URL_HOST ) ), $left );
+		printf( '<p>Лишних на %s: <b>%d</b>. Кнопка чистит только этот сайт. %s Сами страницы не изменятся. <b>Удалённое не вернуть.</b></p>', esc_html( wp_parse_url( home_url(), PHP_URL_HOST ) ), $left, WP_POST_REVISIONS ? 'У каждой страницы останутся последние версии в пределах лимита.' : '<b>Хранение версий выключено, поэтому удалятся все.</b> Нужны последние — сначала поставьте предел 10 в <code>wp-config.php</code>.' );
 		( true === WP_POST_REVISIONS || (int) WP_POST_REVISIONS < 0 ) && print( '<p class="site-dash__muted">Предел не задан, поэтому оставлю по 10. Чтобы версии не накопились снова, в <code>wp-config.php</code> нужна строка <code>define( \'WP_POST_REVISIONS\', 10 );</code></p>' );
 		printf( '<form method="post" action="%s"><input type="hidden" name="action" value="site_project_old_versions">', esc_url( admin_url( 'admin-post.php' ) ) );
 		wp_nonce_field( 'site_project_old_versions', '_wpnonce', false );
@@ -75,7 +75,7 @@ function site_project_old_versions_needs(): void {
 function site_project_old_versions_prompt(): string {
 	$keep   = true === WP_POST_REVISIONS || (int) WP_POST_REVISIONS < 0 ? SITE_PROJECT_VERSIONS_KEEP : (int) WP_POST_REVISIONS;
 	$access = apply_filters( 'site_checklist_access', '' );
-	return "Помоги очистить старые версии страниц на проде этого сайта, оставить по $keep последних. Порядок — в скиле wordpress-yootheme-workflow, transfer.md, «Старые версии страниц без SSH»." . ( $access ? " Доступ к проду: $access." : '' ) . ' Веди меня по шагам: свежий бэкап базы, плагин проекта на проде, предел в wp-config.php, удаление, проверка страниц. Ничего не меняй и не удаляй без моего согласия.';
+	return "Помоги очистить старые версии страниц на проде этого сайта, оставить по " . ( $keep ?: SITE_PROJECT_VERSIONS_KEEP ) . " последних. Порядок — в скиле wordpress-yootheme-workflow, transfer.md, «Старые версии страниц без SSH»." . ( $access ? " Доступ к проду: $access." : '' ) . ' Веди меня по шагам: свежий бэкап базы, плагин проекта на проде, предел в wp-config.php, удаление, проверка страниц. Ничего не меняй и не удаляй без моего согласия.';
 }
 
 /**

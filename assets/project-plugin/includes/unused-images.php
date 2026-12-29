@@ -22,7 +22,8 @@ function site_project_unused_images(): array {
 }
 
 /**
- * Everything an image can be used in: texts and builder layouts, fields, settings, files of the child theme.
+ * Everything an image can be used in: texts and builder layouts, descriptions of categories, comments, covers of video,
+ * fields, settings, files of the child theme.
  */
 function site_project_image_places(): array {
 	global $wpdb;
@@ -31,7 +32,11 @@ function site_project_image_places(): array {
 		[ 'php', 'css', 'less', 'js', 'json', 'html' ]
 	) ) );
 	return array_merge(
-		$wpdb->get_col( "SELECT CONCAT( post_content, '\n', post_excerpt ) FROM $wpdb->posts WHERE post_type NOT IN ( 'attachment', 'revision' )" ),
+		$wpdb->get_col( "SELECT CONCAT( post_content, '\n', post_excerpt ) FROM $wpdb->posts WHERE post_type <> 'revision'" ),
+		$wpdb->get_col( "SELECT description FROM $wpdb->term_taxonomy WHERE description <> ''" ),
+		$wpdb->get_col( "SELECT comment_content FROM $wpdb->comments" ),
+		$wpdb->get_col( "SELECT meta_value FROM $wpdb->commentmeta WHERE meta_value <> ''" ),
+		$wpdb->get_col( "SELECT meta_value FROM $wpdb->postmeta WHERE meta_key = '_thumbnail_id'" ),
 		$wpdb->get_col( "SELECT meta_value FROM $wpdb->postmeta JOIN $wpdb->posts ON ID = post_id WHERE post_type NOT IN ( 'attachment', 'revision' ) AND meta_value <> ''" ),
 		$wpdb->get_col( "SELECT meta_value FROM $wpdb->termmeta WHERE meta_value <> ''" ),
 		$wpdb->get_col( "SELECT meta_value FROM $wpdb->usermeta WHERE meta_value <> ''" ),
@@ -67,9 +72,16 @@ function site_project_used_ids( array $values ): array {
 }
 
 /**
- * Whether the text has the file of the image, its original or a thumbnail.
+ * Whether the text has the file of the image, its original, a thumbnail or the file from before editing in the library.
  */
 function site_project_file_in_text( int $id, string $text ): bool {
-	$name = preg_replace( '/(-scaled|-rotated)?\.\w+$/', '', get_post_meta( $id, '_wp_attached_file', true ) );
-	return (bool) preg_match( '~' . preg_quote( $name, '~' ) . '(-scaled|-rotated|-\d+x\d+)*\.~', $text );
+	$file  = (string) get_post_meta( $id, '_wp_attached_file', true );
+	$names = [ preg_replace( '/(-scaled|-rotated|-e\d{10,})*\.\w+$/', '', $file ) ];
+	foreach ( (array) get_post_meta( $id, '_wp_attachment_backup_sizes', true ) as $size ) {
+		if ( ! empty( $size['file'] ) ) {
+			$names[] = ltrim( dirname( $file ) . '/', './' ) . preg_replace( '/(-scaled|-rotated|-e\d{10,}|-\d+x\d+)*\.\w+$/', '', $size['file'] );
+		}
+	}
+	$names = implode( '|', array_map( fn( $name ) => preg_quote( $name, '~' ), array_unique( $names ) ) );
+	return (bool) preg_match( "~($names)(-scaled|-rotated|-e\d{10,}|-\d+x\d+)*\.~", $text );
 }

@@ -13,7 +13,7 @@ const HISTORY = 10; // Last measurements of a page; the very first one is kept t
 const FILE = '.claude/speed.json';
 const args = process.argv.slice(2);
 const label = args.find( ( arg ) => arg.startsWith( '--label=' ) )?.slice( 8 ) ?? '';
-const urls = args.filter( ( arg ) => ! arg.startsWith( '--' ) );
+let urls = args.filter( ( arg ) => ! arg.startsWith( '--' ) );
 
 const fail = ( text ) => {
 	console.error( text );
@@ -22,11 +22,13 @@ const fail = ( text ) => {
 existsSync( 'wp-load.php' ) || fail( 'Запускать из корня WordPress' );
 const wrong = args.find( ( arg ) => arg.startsWith( '--' ) ? ! arg.startsWith( '--label=' ) : ! /^https?:\/\/[^\s?#]+$/.test( arg ) );
 wrong && fail( `Не понимаю «${ wrong }». Нужны полные адреса без параметров: https://example.com/` );
+urls = [ ...new Set( urls.map( ( url ) => new URL( url ).href ) ) ]; // https://example.com and https://example.com/ are one page.
 const local = urls.find( ( url ) => /^(localhost|\[.*|127\..*|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..*|[^.]+|.*\.(local|test|localhost))$/i.test( new URL( url ).hostname ) );
 local && fail( `${ local } — локальный сайт. Скорость меряют только на проде: здесь другие сервер и сеть` );
 Number( process.versions.node.split( '.' )[ 0 ] ) >= 22 || fail( 'Нужен Node.js 22.19 или новее' );
 
 let saved = existsSync( FILE ) ? JSON.parse( readFileSync( FILE, 'utf8' ) ) : [];
+saved.forEach( ( row ) => ( row.url = new URL( row.url ).href ) );
 // The same version as in the first measurement: another one may count the score differently.
 const version = saved[ 0 ]?.version ?? 'latest';
 
