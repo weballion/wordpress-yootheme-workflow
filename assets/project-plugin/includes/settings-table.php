@@ -19,6 +19,7 @@ function site_project_settings(): array {
 		'Постоянные ссылки'   => [ get_option( 'permalink_structure' ) ?: 'выключены', 'Настройки → Постоянные ссылки' ],
 		'Версии страницы'     => [ site_project_revisions(), 'WP_POST_REVISIONS в wp-config.php' ],
 		'Политика'            => [ site_project_privacy(), 'Настройки → Приватность' ],
+		'Регистрация'         => [ site_project_registration(), 'Настройки → Общие' . ( class_exists( 'WooCommerce' ) ? '; WooCommerce → Аккаунты и приватность' : '' ) ],
 		'Комментарии'         => [ $comments ? 'включены' : 'выключены', 'Функции плагина или Настройки → Обсуждение' ],
 		'Тема'                => [ wp_get_theme()->get( 'Name' ) . ( is_child_theme() ? ', дочерняя' : ', не дочерняя' ), 'Внешний вид → Темы' ],
 		'Новые фото'          => [ $threshold ? "уменьшаются до $threshold px" : 'не уменьшаются', 'Функции плагина' ],
@@ -34,6 +35,25 @@ function site_project_revisions(): string {
 		return 'без ограничения';
 	}
 	return (int) WP_POST_REVISIONS ? 'не больше ' . (int) WP_POST_REVISIONS : 'не хранятся';
+}
+
+/**
+ * Where visitors can create an account themselves.
+ */
+function site_project_registration(): string {
+	$open = [];
+	if ( get_option( 'users_can_register' ) ) {
+		$open[] = 'на странице входа';
+	}
+	if ( class_exists( 'WooCommerce' ) ) {
+		$shop = [
+			'woocommerce_enable_signup_and_login_from_checkout' => 'при оформлении заказа',
+			'woocommerce_enable_delayed_account_creation'       => 'после заказа',
+			'woocommerce_enable_myaccount_registration'         => 'в «Моём аккаунте»',
+		];
+		$open = array_merge( $open, array_values( array_filter( $shop, fn( $option ) => 'yes' === get_option( $option ), ARRAY_FILTER_USE_KEY ) ) );
+	}
+	return $open ? 'включена: ' . implode( ', ', $open ) : 'выключена';
 }
 
 /**
