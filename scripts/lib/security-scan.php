@@ -7,18 +7,20 @@
  * Run by scripts/security-scan. Standalone: goes to the server through stdin.
  */
 
-const SCAN_LIMIT = 50;
-const SCAN_PHP   = '/\.(php\d?|phtml|pht|phar)(\.|$)/i';
+const SCAN_LIMIT    = 50;
+const SCAN_PHP      = '/\.(php\d?|phtml|pht|phar)(\.|$)/i';
+const SCAN_SETTINGS = '/^(\.user\.ini|php\.ini|\.htaccess)$/i';
 
 /**
  * Known holes of YOOtheme Pro: name, what to say, affected versions from–to. Source: the CVE records and the changelog.
- * The records are filed for the Joomla edition; the WordPress one has the same fixes. Update with references/security.md.
+ * CVE-2026-102785 is confirmed for WordPress too (WPScan, Patchstack); the records of the others are about Joomla, the
+ * WordPress edition has the same fixes. Update with references/security.md.
  */
 const SCAN_HOLES_DATE = '2026-12-29';
 const SCAN_HOLES      = [
-	[ 'CVE-2026-154967', 'критическая уязвимость, обновить сразу', [ [ '4.5.0', '4.5.36' ], [ '5.0.0', '5.0.59' ], [ '5.1.0-beta.1', '5.1.0-beta.3' ] ] ],
-	[ 'CVE-2026-102785', 'критическая уязвимость, обновить сразу', [ [ '5.0.0', '5.0.52' ] ] ],
-	[ 'CVE-2026-75115 и CVE-2026-76613', 'пользователь с правами участника может читать файлы и базу, обновить', [ [ '1.0.0', '4.4.99' ], [ '5.0.0', '5.0.40' ] ] ],
+	[ 'CVE-2026-154967', 'критическая уязвимость, через неё взламывают сайты на Joomla, обновить сразу', [ [ '4.5.0', '4.5.36' ], [ '5.0.0', '5.0.59' ], [ '5.1.0-beta.1', '5.1.0-beta.3' ] ] ],
+	[ 'CVE-2026-102785', 'взлом без входа, дыру используют для атак, обновить сразу', [ [ '5.0.0', '5.0.52' ] ] ],
+	[ 'CVE-2026-75115 и CVE-2026-76613', 'пользователь с правами участника может читать файлы и базу, обновить', [ [ '1.0.0', '4.5.33' ], [ '5.0.0', '5.0.40' ] ] ],
 ];
 
 /**
@@ -69,6 +71,73 @@ function scan_is_blank( string $code ): bool {
 		}
 	}
 	return true;
+}
+
+/**
+ * True for a translation file: PHP that only returns an array of strings.
+ */
+function scan_is_translation( string $code ): bool {
+	$before = null;
+	foreach ( token_get_all( $code ) as $token ) {
+		$type = is_array( $token ) ? $token[0] : $token;
+		if ( in_array( $type, [ T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ], true ) ) {
+			continue;
+		}
+		$plain = in_array( $type, [ T_OPEN_TAG, T_RETURN, T_ARRAY, T_CONSTANT_ENCAPSED_STRING, T_LNUMBER, T_DOUBLE_ARROW, '[', ']', ',', ')', '.', ';' ], true );
+		if ( ! $plain && ! ( '(' === $type && T_ARRAY === $before ) ) {
+			return false;
+		}
+		$before = $type;
+	}
+	return true;
+}
+
+/**
+ * True when a pattern of file names is only about PHP: "\.php$", not "\.jpg$" and not all files.
+ */
+function scan_is_php_only( string $pattern ): bool {
+	return preg_match( '/ph(p|tml|t|ar)/i', $pattern ) && ! preg_match( '/jpe?g|png|gif|webp|avif|svg|ico|bmp|txt|css|js|pdf|(?<!p)html?/i', $pattern );
+}
+
+/**
+ * What a server settings file changes in the way PHP runs; empty when nothing.
+ */
+function scan_settings( string $text ): string {
+	$text = str_replace( [ "\\\r\n", "\\\n" ], '', $text );
+	$text = preg_replace( '/^\s*[#;].*$/m', '', $text );
+	preg_match_all( '/auto_(?:pre|ap)pend_file["\']?+[ \t]*+=?+[ \t]*+["\']?+([^\s"\';]+)/i', $text, $loads );
+	if ( array_diff( array_map( 'strtolower', $loads[1] ), [ 'none' ] ) ) {
+		return 'ПОДОЗРИТЕЛЬНО: запускает файл перед каждой страницей';
+	}
+	$note  = '';
+	$files = [];
+	foreach ( preg_split( '/\R/', $text ) as $line ) {
+		if ( preg_match( '/^\s*<(?:FilesMatch|Files|If)\s+(.*)>/i', $line, $found ) ) {
+			$files[] = $found[1];
+		} elseif ( preg_match( '/^\s*<\/(?:FilesMatch|Files|If)>/i', $line ) ) {
+			array_pop( $files );
+		} elseif ( preg_match( '/^\s*Add(?:Type|Handler)\s+\S*(?:php|cgi)\S*\s+(.+)$/i', $line, $found ) ) {
+			foreach ( preg_split( '/\s+/', $found[1], -1, PREG_SPLIT_NO_EMPTY ) as $extension ) {
+				if ( ! preg_match( '/^\.?(php\d*|phtml|pht|phar|phps)$/i', trim( $extension, '"\'' ) ) ) {
+					return "ПОДОЗРИТЕЛЬНО: выполняет как код файлы $extension";
+				}
+			}
+			$note = 'меняет обработку PHP, посмотреть';
+		} elseif ( preg_match( '/^\s*(?:SetHandler|ForceType)\s.*(?:php|cgi)/i', $line ) ) {
+			if ( ! scan_is_php_only( implode( ' ', $files ) ) ) {
+				return 'ПОДОЗРИТЕЛЬНО: выполняет как код не только PHP-файлы';
+			}
+			$note = 'меняет обработку PHP, посмотреть';
+		} elseif ( preg_match( '/^\s*RewriteRule\s+(.*)\[[^\]]*\b(?:H|handler)=[^\],]*(?:php|cgi)/i', $line, $found ) ) {
+			if ( ! scan_is_php_only( $found[1] ) ) {
+				return 'ПОДОЗРИТЕЛЬНО: выполняет как код не только PHP-файлы';
+			}
+			$note = 'меняет обработку PHP, посмотреть';
+		} elseif ( preg_match( '/^\s*Options\s.*ExecCGI/i', $line ) ) {
+			$note = 'меняет обработку PHP, посмотреть';
+		}
+	}
+	return $note;
 }
 
 /**
@@ -125,6 +194,17 @@ function scan_tree( string $path ): iterable {
 }
 
 /**
+ * Why a folder was not looked into: a link or no access. Empty for an ordinary one.
+ */
+function scan_closed( SplFileInfo $folder ): string {
+	$short = str_replace( ABSPATH, '', $folder->getPathname() );
+	if ( $folder->isLink() ) {
+		return "`$short` — ссылка на `" . readlink( $folder->getPathname() ) . '`, внутрь не заходил';
+	}
+	return $folder->isReadable() ? '' : "`$short/` — нет доступа";
+}
+
+/**
  * Names in a folder that are not in the list, with files or folders only.
  */
 function scan_unknown( string $path, array $known, callable $type ): array {
@@ -133,7 +213,8 @@ function scan_unknown( string $path, array $known, callable $type ): array {
 }
 
 /**
- * Users who can change the whole site: read straight from the database, so that code hiding a user has no effect.
+ * Users who can change the whole site: read from the database, so that a plugin hiding a user has no effect.
+ * Must-use plugins and db.php are loaded even here and can still hide one.
  * $days: dates of suspicious files, to mark users created around them.
  */
 function scan_users( array $days ): array {
@@ -186,29 +267,36 @@ $server = [];
 $closed = [];
 $total  = 0;
 
+if ( is_dir( $root ) && ! is_readable( $root ) ) {
+	$closed[] = '`' . str_replace( ABSPATH, '', $root ) . '/` — нет доступа';
+}
 foreach ( scan_tree( $root ) as $file ) {
 	$path = $file->getPathname();
 	$name = $file->getFilename();
-	if ( ! $file->isFile() ) {
+	if ( $file->isDir() ) {
+		$closed[] = scan_closed( $file );
+		continue;
+	} elseif ( ! $file->isFile() ) {
 		continue;
 	}
 	++$total;
 	if ( ! $file->isReadable() ) {
-		$closed[] = '`' . str_replace( ABSPATH, '', $path ) . '`';
+		$closed[] = '`' . str_replace( ABSPATH, '', $path ) . '` — нет доступа';
 	} elseif ( preg_match( SCAN_PHP, $name ) ) {
 		$code = (string) file_get_contents( $path );
 		if ( 'index.php' !== $name || ! scan_is_blank( $code ) ) {
 			$php[] = scan_file( $path, scan_signs( $code ) );
 		}
 	} elseif ( in_array( strtolower( $name ), [ '.htaccess', '.user.ini', 'php.ini', 'web.config' ], true ) ) {
-		$risky    = preg_match( '/AddType|AddHandler|SetHandler|auto_(pre|ap)pend_file|php_value|ExecCGI/i', (string) file_get_contents( $path ) );
+		$text     = (string) file_get_contents( $path );
+		$risky    = scan_settings( $text ) || preg_match( '/AddType|AddHandler|SetHandler|auto_(pre|ap)pend_file|php_value|ExecCGI/i', $text );
 		$server[] = scan_file( $path, $risky ? 'ПОДОЗРИТЕЛЬНО: меняет обработку файлов' : 'обычно запрет доступа, посмотреть' );
 	} elseif ( preg_match( '/\.(jpe?g|png|gif|webp|avif|ico|svg|bmp)$/i', $name ) && preg_match( '/<\?php|<\?=\s*[`$@a-z_]+\s*[(\[]/i', scan_edges( $path ) ) ) {
 		$images[] = scan_file( $path, 'ПОДОЗРИТЕЛЬНО: PHP внутри картинки' );
 	}
 }
 
-// The whole site by names: hidden PHP, server settings that load a file before every page, links and closed folders.
+// The whole site by names: hidden PHP, server settings that change how PHP runs, links and closed folders.
 $hidden  = [];
 $loaders = [];
 foreach ( array_unique( [ untrailingslashit( ABSPATH ), WP_CONTENT_DIR ] ) as $place ) {
@@ -219,16 +307,24 @@ foreach ( array_unique( [ untrailingslashit( ABSPATH ), WP_CONTENT_DIR ] ) as $p
 		$path  = $file->getPathname();
 		$name  = $file->getFilename();
 		$short = str_replace( ABSPATH, '', $path );
-		if ( $file->isLink() && $file->isDir() ) {
-			$closed[] = "`$short` — ссылка на `" . readlink( $path ) . '`, внутрь не заходил';
+		if ( $path === $root || str_starts_with( $path, "$root/" ) ) {
+			continue; // Checked above, even when it is a link.
 		} elseif ( $file->isDir() ) {
-			$file->isReadable() || $closed[] = "`$short/` — нет доступа";
-		} elseif ( str_starts_with( $path, "$root/" ) || ! $file->isFile() || ! $file->isReadable() ) {
+			$closed[] = scan_closed( $file );
+		} elseif ( $file->isLink() ) {
+			if ( preg_match( SCAN_PHP, $name ) || preg_match( SCAN_PHP, basename( readlink( $path ) ) ) || preg_match( SCAN_SETTINGS, $name ) ) {
+				$closed[] = "`$short` — ссылка на файл `" . readlink( $path ) . '`, не смотрел';
+			}
+		} elseif ( ! $file->isFile() ) {
 			continue;
-		} elseif ( in_array( strtolower( $name ), [ '.user.ini', 'php.ini', '.htaccess' ], true ) ) {
-			$loads = preg_match( '/auto_(pre|ap)pend_file/i', (string) file_get_contents( $path ) );
-			if ( $loads || '.htaccess' !== $name ) {
-				$loaders[] = scan_file( $path, $loads ? 'ПОДОЗРИТЕЛЬНО: запускает файл перед каждой страницей' : 'настройки PHP, посмотреть' );
+		} elseif ( ! $file->isReadable() ) {
+			if ( preg_match( SCAN_PHP, $name ) || preg_match( SCAN_SETTINGS, $name ) ) {
+				$closed[] = "`$short` — нет доступа";
+			}
+		} elseif ( preg_match( SCAN_SETTINGS, $name ) ) {
+			$note = scan_settings( (string) file_get_contents( $path ) );
+			if ( $note || '.htaccess' !== strtolower( $name ) ) {
+				$loaders[] = scan_file( $path, $note ?: 'настройки PHP, посмотреть' );
 			}
 		} elseif ( '.' === $name[0] && preg_match( SCAN_PHP, $name ) ) {
 			$hidden[] = scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) );
@@ -238,35 +334,52 @@ foreach ( array_unique( [ untrailingslashit( ABSPATH ), WP_CONTENT_DIR ] ) as $p
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
-$is_php  = fn( $path ) => is_file( $path ) && '.' !== basename( $path )[0] && preg_match( SCAN_PHP, basename( $path ) );
+$is_php  = fn( $path ) => is_file( $path ) && is_readable( $path ) && '.' !== basename( $path )[0] && preg_match( SCAN_PHP, basename( $path ) );
 $known   = [ 'index', 'wp-activate', 'wp-blog-header', 'wp-comments-post', 'wp-config', 'wp-config-sample', 'wp-cron', 'wp-links-opml', 'wp-load', 'wp-login', 'wp-mail', 'wp-settings', 'wp-signup', 'wp-trackback', 'xmlrpc' ];
-$own     = [ 'index', 'advanced-cache', 'object-cache', 'db', 'db-error', 'maintenance', 'sunrise', 'install', 'blog-deleted', 'blog-inactive', 'blog-suspended', 'fatal-error-handler', 'php-error' ];
+$own     = [ 'advanced-cache', 'object-cache', 'db', 'db-error', 'maintenance', 'sunrise', 'install', 'blog-deleted', 'blog-inactive', 'blog-suspended', 'fatal-error-handler', 'php-error' ];
 $names   = fn( $list ) => array_map( fn( $name ) => "$name.php", $list );
-$extra   = array_merge( scan_unknown( ABSPATH, $names( $known ), $is_php ), scan_unknown( WP_CONTENT_DIR, $names( $own ), $is_php ) );
+$filled  = fn( $path ) => $is_php( $path ) && ! ( 'index.php' === basename( $path ) && scan_is_blank( (string) file_get_contents( $path ) ) );
+$extra   = array_merge( scan_unknown( ABSPATH, $names( $known ), $is_php ), scan_unknown( WP_CONTENT_DIR, $names( $own ), $filled ), scan_unknown( get_theme_root(), [], $filled ) );
+$dropins = array_filter( array_map( fn( $name ) => WP_CONTENT_DIR . "/$name", $names( $own ) ), fn( $path ) => is_file( $path ) && is_readable( $path ) && ! is_link( $path ) );
+foreach ( scan_tree( WP_LANG_DIR ) as $file ) {
+	if ( ! $file->isLink() && $filled( $file->getPathname() ) && ! scan_is_translation( (string) file_get_contents( $file->getPathname() ) ) ) {
+		$extra[] = $file->getPathname();
+	}
+}
 $plugins = array_map( fn( $file ) => strtok( $file, '/' ), array_keys( get_plugins() ) );
+$themes  = wp_get_themes( [ 'errors' => null ] );
+// A theme has style.css, a set of themes has it one folder deeper.
+$no_theme = fn( $path ) => is_dir( $path ) && is_readable( $path ) && ! is_file( "$path/style.css" ) && ! array_filter( scandir( $path ), fn( $name ) => '.' !== $name[0] && is_file( "$path/$name/style.css" ) );
 $folders = array_merge(
 	scan_unknown( ABSPATH, [ 'wp-admin', 'wp-includes', basename( WP_CONTENT_DIR ) ], 'is_dir' ),
 	scan_unknown( WP_CONTENT_DIR, array_map( 'basename', [ WP_PLUGIN_DIR, WPMU_PLUGIN_DIR, get_theme_root(), $root, WP_LANG_DIR ] ), 'is_dir' ),
-	is_dir( WPMU_PLUGIN_DIR ) ? scan_unknown( WPMU_PLUGIN_DIR, [], 'is_dir' ) : []
+	is_dir( WPMU_PLUGIN_DIR ) ? scan_unknown( WPMU_PLUGIN_DIR, [], 'is_dir' ) : [],
+	scan_unknown( get_theme_root(), [], $no_theme )
 );
-$foreign = array_merge( scan_unknown( WP_PLUGIN_DIR, $plugins, 'is_dir' ), scan_unknown( WP_PLUGIN_DIR, [ 'index.php', ...$plugins ], $is_php ) );
+$foreign = array_merge( scan_unknown( WP_PLUGIN_DIR, $plugins, 'is_dir' ), scan_unknown( WP_PLUGIN_DIR, $plugins, $filled ) );
 
-$theme   = wp_get_theme( 'yootheme' );
-$version = $theme->exists() ? $theme->get( 'Version' ) : '';
-echo $version ? "YOOtheme Pro $version: " . scan_holes( $version ) . "\n" : '';
+// By name: the folder may be renamed. Child themes are left out: their version is their own.
+$yootheme = array_filter( $themes, fn( $theme, $slug ) => ! $theme->get( 'Template' ) && ( 'yootheme' === $slug || 0 === stripos( $theme->get( 'Name' ), 'yootheme' ) ), ARRAY_FILTER_USE_BOTH );
+foreach ( $yootheme as $slug => $theme ) {
+	$version = (string) $theme->get( 'Version' );
+	echo "YOOtheme Pro $version, папка `$slug`: ", $version ? scan_holes( $version ) : 'НЕ ПРОВЕРЕНО: версии нет в style.css', "\n";
+}
+echo $yootheme ? '' : "YOOtheme Pro не найдена среди тем\n";
 echo "Файлов в uploads просмотрено: $total\n";
 
 sort( $php );
 scan_section( 'PHP в uploads', $php );
 scan_section( 'Код внутри картинок', $images );
 scan_section( 'Настройки сервера в uploads', $server );
-scan_section( 'Файл перед каждой страницей: .user.ini, php.ini, .htaccess вне uploads', $loaders );
+scan_section( 'Настройки PHP и сервера вне uploads: .user.ini, php.ini, .htaccess', $loaders );
 scan_section( 'Скрытые PHP-файлы, имя с точки', $hidden );
-scan_section( 'Папки с PHP сверх обычных в корне, wp-content и mu-plugins', array_values( array_filter( array_map( 'scan_folder', $folders ) ) ) );
+scan_section( 'Папки с PHP сверх обычных в корне, wp-content, themes и mu-plugins', array_values( array_filter( array_map( 'scan_folder', $folders ) ) ) );
 scan_section( 'В plugins, но не плагины: в списке админки и в сверке их нет', array_map( fn( $path ) => is_dir( $path ) ? ( scan_folder( $path ) ?: '`' . str_replace( ABSPATH, '', $path ) . '/` — PHP нет' ) : scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), $foreign ) );
-scan_section( 'Лишние PHP-файлы в корне и wp-content', array_map( fn( $path ) => scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), array_values( $extra ) ) );
+scan_section( 'Лишние PHP-файлы в корне, wp-content, themes и languages', array_map( fn( $path ) => scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), array_values( $extra ) ) );
+scan_section( 'Служебные файлы wp-content: WordPress загружает их сам', array_map( fn( $path ) => scan_file( $path, str_replace( 'ПОДОЗРИТЕЛЬНО', 'посмотреть', scan_signs( (string) file_get_contents( $path ) ) ) ), array_values( $dropins ) ) );
 scan_section( 'mu-plugins', array_map( fn( $file, $data ) => "`$file`" . ( $data['Name'] ? " — {$data['Name']}" : '' ) . ( $data['Author'] ? ', ' . wp_strip_all_tags( $data['Author'] ) : '' ), array_keys( get_mu_plugins() ), get_mu_plugins() ) );
 preg_match_all( '/, (\d{4}-\d\d-\d\d) — ПОДОЗРИТЕЛЬНО/', implode( "\n", array_merge( $php, $images, $server, $loaders, $hidden ) ), $dates );
 scan_section( 'Пользователи с правами администратора', scan_users( array_unique( $dates[1] ) ) );
-$closed[] = 'темы: ' . implode( ', ', array_keys( wp_get_themes( [ 'errors' => null ] ) ) ) . ' — сверить с архивом автора или git: security.md, «Темы»';
-scan_section( 'НЕ ПРОВЕРЕНО', $closed );
+$closed[] = 'темы: ' . implode( ', ', array_keys( $themes ) ) . ' — сверить с архивом автора или git: security.md, «Темы»';
+scan_section( 'НЕ ПРОВЕРЕНО', array_values( array_filter( $closed ) ) );
+echo "SCAN-END\n";

@@ -55,7 +55,7 @@ if [[ -f wp-load.php ]]; then
 		[[ -z "$errors" ]] || sort <<<"$errors" | uniq -c | sort -rn | head -n 5 | sed -E 's/^ *([0-9]+) (.*)/  \1 раз: \2/' | cut -c1-300
 	done
 	[[ -n "$found" ]] || echo "- файла нет: запись ошибок выключена или журнал ведёт сервер"
-	echo; echo "Файлов в uploads: $(find wp-content/uploads -type f ! -name index.php ! -name .htaccess 2>/dev/null | wc -l | tr -d ' ')"
+	echo; echo "Файлов в uploads: $(find wp-content/uploads/ -type f ! -name index.php ! -name .htaccess 2>/dev/null | wc -l | tr -d ' ')"
 	echo; echo "Темы:"
 	for css in wp-content/themes/*/style.css; do
 		parent=$(sed -nE 's/^[ *]*Template: *//p' "$css" | head -n 1)

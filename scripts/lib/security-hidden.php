@@ -16,3 +16,4 @@ foreach ( $hidden as $user ) {
 	echo "- ПОДОЗРИТЕЛЬНО: `{$user->user_login}` (ID {$user->ID})\n";
 }
 echo $hidden ? '' : "не найдено\n";
+echo "SCAN-END\n";

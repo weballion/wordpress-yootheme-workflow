@@ -22,7 +22,9 @@ const fail = ( text ) => {
 existsSync( 'wp-load.php' ) || fail( 'Запускать из корня WordPress' );
 const wrong = args.find( ( arg ) => arg.startsWith( '--' ) ? ! arg.startsWith( '--label=' ) : ! /^https?:\/\/[^\s?#]+$/.test( arg ) );
 wrong && fail( `Не понимаю «${ wrong }». Нужны полные адреса без параметров: https://example.com/` );
-urls = [ ...new Set( urls.map( ( url ) => new URL( url ).href ) ) ]; // https://example.com and https://example.com/ are one page.
+// One form of an address, to compare pages: /about and /about/ are one page.
+const page = ( url ) => new URL( url ).href.replace( /%[0-9a-f]{2}/gi, ( code ) => code.toUpperCase() ).replace( /\/*$/, '/' );
+urls = [ ...new Map( urls.map( ( url ) => [ page( url ), new URL( url ).href ] ) ).values() ];
 const local = urls.find( ( url ) => /^(localhost|\[.*|127\..*|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..*|[^.]+|.*\.(local|test|localhost))$/i.test( new URL( url ).hostname ) );
 local && fail( `${ local } — локальный сайт. Скорость меряют только на проде: здесь другие сервер и сеть` );
 Number( process.versions.node.split( '.' )[ 0 ] ) >= 22 || fail( 'Нужен Node.js 22.19 или новее' );
@@ -69,8 +71,8 @@ for ( const url of urls ) {
 }
 
 saved = saved.filter( ( row ) => {
-	const page = saved.filter( ( other ) => other.url === row.url );
-	return row === page[ 0 ] || page.indexOf( row ) >= page.length - HISTORY;
+	const rows = saved.filter( ( other ) => page( other.url ) === page( row.url ) );
+	return row === rows[ 0 ] || rows.indexOf( row ) >= rows.length - HISTORY;
 } );
 if ( urls.length > failed ) {
 	mkdirSync( '.claude', { recursive: true } );

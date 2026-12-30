@@ -14,11 +14,21 @@ for arg in "$@"; do
 done
 [[ -f wp-load.php && "$TARGET" != wrong ]] || { echo "Нужно, из корня WordPress: security-scan [@prod] [--hidden]" >&2; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
+# Run a file of lib/: file_scan <file> <WP-CLI option> ... Foreign code may stop WordPress silently, so the end mark is required.
+file_scan() {
+	local file="$1" out; shift
+	out=$("$DIR/wp" ${TARGET:+"$TARGET"} eval-file - "$@" < "$DIR/lib/$file")
+	[[ -z "$out" ]] || grep -vx "SCAN-END" <<<"$out"
+	grep -qx "SCAN-END" <<<"$out" || echo "НЕ ПРОВЕРЕНО: команда не дошла до конца, вывод выше неполный"
+}
+# Checksums always end with a result; without it the command was stopped, or the site or the connection failed.
+checked() { grep -qE "^(Success:|Error: (Only|No) .*verified|Error: WordPress installation doesn't verify)" <<<"$1" || echo "НЕ ПРОВЕРЕНО: сверка не дошла до конца"; }
 site() { "$DIR/wp" ${TARGET:+"$TARGET"} "$@" --skip-plugins --skip-themes </dev/null 2>&1; }
 
 if [[ -z "$HIDDEN" ]]; then
 	echo "## Файлы, версии и доступы"
-	"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --skip-plugins --skip-themes < "$DIR/lib/security-scan.php" || echo "НЕ ПРОВЕРЕНО: команда не выполнилась"
+	# mu-plugins, db.php and the like are loaded all the same.
+	file_scan security-scan.php --skip-plugins --skip-themes
 	echo
 fi
 
@@ -27,7 +37,8 @@ if [[ -n "$TARGET" && -z "$HIDDEN" ]]; then
 	echo "НЕ ПРОВЕРЕНО: этот шаг запускает код плагинов и темы. Отдельно, после согласия: security-scan $TARGET --hidden"
 else
 	# With plugins and the theme: it is their code that may hide a user.
-	"$DIR/wp" ${TARGET:+"$TARGET"} eval-file - --context=admin < "$DIR/lib/security-hidden.php" 2>/dev/null || echo "НЕ ПРОВЕРЕНО: сайт с плагинами не загрузился"
+	# WP-CLI before 3.0 does not declare the menu as global, and WordPress 7.0 and newer fails on it.
+	file_scan security-hidden.php --context=admin --exec='$GLOBALS["menu"]=[];$GLOBALS["submenu"]=[];' 2>/dev/null
 fi
 [[ -z "$HIDDEN" ]] || exit 0
 
@@ -37,6 +48,9 @@ core=$(site core verify-checksums --include-root | grep -vE "should not exist: \
 head -n 60 <<<"$core"
 lines=$(wc -l <<<"$core")
 (( lines <= 60 )) || { echo "… ещё $((lines - 60))"; tail -n 1 <<<"$core"; }
+checked "$core"
 echo; echo "## Плагины: сверка с wordpress.org (платные и свои — «не проверено»)"
-site plugin verify-checksums --all
+plugins=$(site plugin verify-checksums --all)
+echo "$plugins"
+checked "$plugins"
 exit 0
