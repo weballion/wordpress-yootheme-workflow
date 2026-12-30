@@ -73,7 +73,9 @@ def show_functions(prod, path, on_prod):
         print(f"  Функции: на проде {'не записаны, после переноса все с переключателем будут выключены' if old else 'всё выключено'}. Здесь включено: {names(here)}.")
         old and print(f"  Плагин там уже работал — сначала записать, что включено: wp option update {match[1]}_modules_on '[…]' --format=json")
     elif there[0] is False:
-        print(f"  Функции: на проде останутся как сейчас, выключено: {names(there[1])}. Здесь включено: {names(here)}.")
+        # Newer than the old list, the plugin keeps it off by itself.
+        newer = ["password-reset"] if "'password-reset'" in code.read_text() else []
+        print(f"  Функции: на проде останутся как сейчас, выключено: {names(list(dict.fromkeys([*there[1], *newer])))}. Здесь включено: {names(here)}.")
     elif sorted(there[0]) != sorted(here or []):
         print(f"  Функции отличаются. Здесь включено: {names(here)}; на проде: {names(there[0])}. Меняются на странице плагина.")
 

@@ -16,10 +16,15 @@ done
 DIR="$(cd "$(dirname "$0")" && pwd)"
 # Run a file of lib/: file_scan <file> <WP-CLI option> ... Foreign code may stop WordPress silently, so the end mark is required.
 file_scan() {
-	local file="$1" out; shift
-	out=$("$DIR/wp" ${TARGET:+"$TARGET"} eval-file - "$@" < "$DIR/lib/$file")
+	local file="$1" out errors reason; shift
+	errors=$(mktemp)
+	out=$("$DIR/wp" ${TARGET:+"$TARGET"} eval-file - "$@" < "$DIR/lib/$file" 2>"$errors")
 	[[ -z "$out" ]] || grep -vx "SCAN-END" <<<"$out"
-	grep -qx "SCAN-END" <<<"$out" || echo "НЕ ПРОВЕРЕНО: команда не дошла до конца, вывод выше неполный"
+	if ! grep -qx "SCAN-END" <<<"$out"; then
+		reason=$(grep -im1 "error" "$errors" || head -n 1 "$errors")
+		echo "НЕ ПРОВЕРЕНО: команда не дошла до конца, вывод выше неполный. Ошибка: ${reason:-не показана}"
+	fi
+	cat "$errors" >&2; rm "$errors"
 }
 # Checksums always end with a result; without it the command was stopped, or the site or the connection failed.
 checked() { grep -qE "^(Success:|Error: (Only|No) .*verified|Error: WordPress installation doesn't verify)" <<<"$1" || echo "НЕ ПРОВЕРЕНО: сверка не дошла до конца"; }
@@ -37,8 +42,9 @@ if [[ -n "$TARGET" && -z "$HIDDEN" ]]; then
 	echo "НЕ ПРОВЕРЕНО: этот шаг запускает код плагинов и темы. Отдельно, после согласия: security-scan $TARGET --hidden"
 else
 	# With plugins and the theme: it is their code that may hide a user.
-	# WP-CLI before 3.0 does not declare the menu as global, and WordPress 7.0 and newer fails on it.
-	file_scan security-hidden.php --context=admin --exec='$GLOBALS["menu"]=[];$GLOBALS["submenu"]=[];' 2>/dev/null
+	# WP-CLI before 3.0 does not declare the menu as global, and WordPress 7.0 and newer fails on it;
+	# WooCommerce there misses its own admin functions.
+	file_scan security-hidden.php --context=admin --exec='$GLOBALS["menu"]=[];$GLOBALS["submenu"]=[];WP_CLI::add_wp_hook("plugins_loaded",function(){$f=defined("WC_ABSPATH")?WC_ABSPATH."includes/admin/wc-admin-functions.php":"";is_file($f)&&include_once $f;});' 2>/dev/null
 fi
 [[ -z "$HIDDEN" ]] || exit 0
 

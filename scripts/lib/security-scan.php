@@ -93,17 +93,21 @@ function scan_is_translation( string $code ): bool {
 }
 
 /**
- * True when a pattern of file names is only about PHP: "\.php$", not "\.jpg$" and not all files.
+ * True when a pattern of file names is only about PHP: "\.php$" and "\.ph(p|tml)$", not "\.(php|dat)$" and not all files.
+ * Without PHP names, Apache variables, file tests like "-f" and "\d" no letters may be left; a negation is never about PHP only.
  */
 function scan_is_php_only( string $pattern ): bool {
-	return preg_match( '/ph(p|tml|t|ar)/i', $pattern ) && ! preg_match( '/jpe?g|png|gif|webp|avif|svg|ico|bmp|txt|css|js|pdf|(?<!p)html?/i', $pattern );
+	$end  = '(?:p(?:s|\d+|\[[\d-]+\]\??)?|tml|t|ar)';
+	$rest = preg_replace( "/(?:[\w-]+\\\\?\.)?ph(?:$end|\((?:\?:)?$end(?:\|$end)*\))(?![a-z])/i", '', $pattern, -1, $names );
+	return $names && ! str_contains( $pattern, '!' ) && ! preg_match( '/[a-z]/i', preg_replace( '/%\{\w+\}|(?<!\w)-[a-z]\b|\\\\d|\(\?i\)/i', '', $rest ) );
 }
 
 /**
  * What a server settings file changes in the way PHP runs; empty when nothing.
+ * Apache joins lines that end with a backslash; PHP does not, and takes a lone \r as the end of a line.
  */
-function scan_settings( string $text ): string {
-	$text = str_replace( [ "\\\r\n", "\\\n" ], '', $text );
+function scan_settings( string $text, string $name ): string {
+	$text = preg_match( '/ini$/i', $name ) ? str_replace( "\r", "\n", $text ) : str_replace( [ "\\\r\n", "\\\n" ], '', $text );
 	$text = preg_replace( '/^\s*[#;].*$/m', '', $text );
 	preg_match_all( '/auto_(?:pre|ap)pend_file["\']?+[ \t]*+=?+[ \t]*+["\']?+([^\s"\';]+)/i', $text, $loads );
 	if ( array_diff( array_map( 'strtolower', $loads[1] ), [ 'none' ] ) ) {
@@ -128,7 +132,7 @@ function scan_settings( string $text ): string {
 				return 'ПОДОЗРИТЕЛЬНО: выполняет как код не только PHP-файлы';
 			}
 			$note = 'меняет обработку PHP, посмотреть';
-		} elseif ( preg_match( '/^\s*RewriteRule\s+(.*)\[[^\]]*\b(?:H|handler)=[^\],]*(?:php|cgi)/i', $line, $found ) ) {
+		} elseif ( preg_match( '/^\s*RewriteRule\s+(.*)\[[^\]]*\b(?:H|handler|T|type)=[^\],]*(?:php|cgi)/i', $line, $found ) ) {
 			if ( ! scan_is_php_only( $found[1] ) ) {
 				return 'ПОДОЗРИТЕЛЬНО: выполняет как код не только PHP-файлы';
 			}
@@ -205,6 +209,13 @@ function scan_closed( SplFileInfo $folder ): string {
 }
 
 /**
+ * Line about something that is there but is neither a file nor a folder for this user: a link to nowhere, no access.
+ */
+function scan_unopened( string $path ): string {
+	return '`' . str_replace( ABSPATH, '', $path ) . '` — ' . ( is_link( $path ) ? 'ссылка на `' . readlink( $path ) . '`, ' : '' ) . 'не открывается';
+}
+
+/**
  * Names in a folder that are not in the list, with files or folders only.
  */
 function scan_unknown( string $path, array $known, callable $type ): array {
@@ -267,8 +278,8 @@ $server = [];
 $closed = [];
 $total  = 0;
 
-if ( is_dir( $root ) && ! is_readable( $root ) ) {
-	$closed[] = '`' . str_replace( ABSPATH, '', $root ) . '/` — нет доступа';
+if ( ( is_link( $root ) || file_exists( $root ) ) && ! ( is_dir( $root ) && is_readable( $root ) ) ) {
+	$closed[] = scan_unopened( $root );
 }
 foreach ( scan_tree( $root ) as $file ) {
 	$path = $file->getPathname();
@@ -277,6 +288,7 @@ foreach ( scan_tree( $root ) as $file ) {
 		$closed[] = scan_closed( $file );
 		continue;
 	} elseif ( ! $file->isFile() ) {
+		$closed[] = scan_unopened( $path );
 		continue;
 	}
 	++$total;
@@ -289,7 +301,7 @@ foreach ( scan_tree( $root ) as $file ) {
 		}
 	} elseif ( in_array( strtolower( $name ), [ '.htaccess', '.user.ini', 'php.ini', 'web.config' ], true ) ) {
 		$text     = (string) file_get_contents( $path );
-		$risky    = scan_settings( $text ) || preg_match( '/AddType|AddHandler|SetHandler|auto_(pre|ap)pend_file|php_value|ExecCGI/i', $text );
+		$risky    = scan_settings( $text, $name ) || preg_match( '/AddType|AddHandler|SetHandler|auto_(pre|ap)pend_file|php_value|ExecCGI/i', $text );
 		$server[] = scan_file( $path, $risky ? 'ПОДОЗРИТЕЛЬНО: меняет обработку файлов' : 'обычно запрет доступа, посмотреть' );
 	} elseif ( preg_match( '/\.(jpe?g|png|gif|webp|avif|ico|svg|bmp)$/i', $name ) && preg_match( '/<\?php|<\?=\s*[`$@a-z_]+\s*[(\[]/i', scan_edges( $path ) ) ) {
 		$images[] = scan_file( $path, 'ПОДОЗРИТЕЛЬНО: PHP внутри картинки' );
@@ -311,18 +323,18 @@ foreach ( array_unique( [ untrailingslashit( ABSPATH ), WP_CONTENT_DIR ] ) as $p
 			continue; // Checked above, even when it is a link.
 		} elseif ( $file->isDir() ) {
 			$closed[] = scan_closed( $file );
+		} elseif ( ! $file->isFile() ) {
+			$closed[] = scan_unopened( $path );
 		} elseif ( $file->isLink() ) {
 			if ( preg_match( SCAN_PHP, $name ) || preg_match( SCAN_PHP, basename( readlink( $path ) ) ) || preg_match( SCAN_SETTINGS, $name ) ) {
 				$closed[] = "`$short` — ссылка на файл `" . readlink( $path ) . '`, не смотрел';
 			}
-		} elseif ( ! $file->isFile() ) {
-			continue;
 		} elseif ( ! $file->isReadable() ) {
 			if ( preg_match( SCAN_PHP, $name ) || preg_match( SCAN_SETTINGS, $name ) ) {
 				$closed[] = "`$short` — нет доступа";
 			}
 		} elseif ( preg_match( SCAN_SETTINGS, $name ) ) {
-			$note = scan_settings( (string) file_get_contents( $path ) );
+			$note = scan_settings( (string) file_get_contents( $path ), $name );
 			if ( $note || '.htaccess' !== strtolower( $name ) ) {
 				$loaders[] = scan_file( $path, $note ?: 'настройки PHP, посмотреть' );
 			}
@@ -374,7 +386,7 @@ scan_section( 'Настройки сервера в uploads', $server );
 scan_section( 'Настройки PHP и сервера вне uploads: .user.ini, php.ini, .htaccess', $loaders );
 scan_section( 'Скрытые PHP-файлы, имя с точки', $hidden );
 scan_section( 'Папки с PHP сверх обычных в корне, wp-content, themes и mu-plugins', array_values( array_filter( array_map( 'scan_folder', $folders ) ) ) );
-scan_section( 'В plugins, но не плагины: в списке админки и в сверке их нет', array_map( fn( $path ) => is_dir( $path ) ? ( scan_folder( $path ) ?: '`' . str_replace( ABSPATH, '', $path ) . '/` — PHP нет' ) : scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), $foreign ) );
+scan_section( 'В plugins, но не плагины: в списке админки и в сверке их нет', array_map( fn( $path ) => is_dir( $path ) ? ( scan_folder( $path ) ?: '`' . str_replace( ABSPATH, '', $path ) . '/` — ' . ( is_readable( $path ) ? 'PHP нет' : 'нет доступа' ) ) : scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), $foreign ) );
 scan_section( 'Лишние PHP-файлы в корне, wp-content, themes и languages', array_map( fn( $path ) => scan_file( $path, scan_signs( (string) file_get_contents( $path ) ) ), array_values( $extra ) ) );
 scan_section( 'Служебные файлы wp-content: WordPress загружает их сам', array_map( fn( $path ) => scan_file( $path, str_replace( 'ПОДОЗРИТЕЛЬНО', 'посмотреть', scan_signs( (string) file_get_contents( $path ) ) ) ), array_values( $dropins ) ) );
 scan_section( 'mu-plugins', array_map( fn( $file, $data ) => "`$file`" . ( $data['Name'] ? " — {$data['Name']}" : '' ) . ( $data['Author'] ? ', ' . wp_strip_all_tags( $data['Author'] ) : '' ), array_keys( get_mu_plugins() ), get_mu_plugins() ) );

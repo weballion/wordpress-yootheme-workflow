@@ -12,7 +12,7 @@ add_action( 'admin_post_site_project_module', 'site_project_module_switch' );
 
 /**
  * Modules switched on. Until the first change a site of an older version keeps its list of those that are off;
- * modules newer than that list are named here, so that an update does not switch them on.
+ * password-reset is newer than that list and is named here, so that an update does not forbid the reset by itself.
  */
 function site_project_modules_on(): array {
 	$off = get_option( 'site_project_modules_off' );
