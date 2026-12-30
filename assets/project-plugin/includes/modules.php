@@ -11,11 +11,12 @@ const SITE_PROJECT_MODULES_ON = 'site_project_modules_on';
 add_action( 'admin_post_site_project_module', 'site_project_module_switch' );
 
 /**
- * Modules switched on. Until the first change a site of an older version keeps its list of those that are off.
+ * Modules switched on. Until the first change a site of an older version keeps its list of those that are off;
+ * modules newer than that list are named here, so that an update does not switch them on.
  */
 function site_project_modules_on(): array {
 	$off = get_option( 'site_project_modules_off' );
-	return (array) get_option( SITE_PROJECT_MODULES_ON, is_array( $off ) ? array_values( array_diff( array_keys( SITE_PROJECT_MODULES ), $off ) ) : [] );
+	return (array) get_option( SITE_PROJECT_MODULES_ON, is_array( $off ) ? array_values( array_diff( array_keys( SITE_PROJECT_MODULES ), $off, [ 'password-reset' ] ) ) : [] );
 }
 
 /**

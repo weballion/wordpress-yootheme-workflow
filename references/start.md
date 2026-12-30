@@ -138,7 +138,7 @@ wp language core update; wp language plugin update --all; wp language theme upda
 
 ## Плагин проекта
 
-Создать и включить — [checklist-plugin.md](checklist-plugin.md), «Поставить». Модули `image-limit`, `image-sizes`, `image-alt`, `comments`, `unused-images` уже в заготовке. **Без списка все они выключены.** Выбранные в опросе записать до включения плагина: `wp option update <префикс>_modules_on '["image-limit","image-sizes"]' --format=json`, префикс — slug с `_` вместо `-`. Список хранится в базе: на прод с кодом он не переносится, там функции включают на странице плагина. Файлы невыбранных не удалять: владелец включит функцию переключателем на странице проекта.
+Создать и включить — [checklist-plugin.md](checklist-plugin.md), «Поставить». Модули `image-limit`, `image-sizes`, `image-alt`, `comments`, `password-reset`, `unused-images` уже в заготовке. **Без списка все они выключены.** Выбранные в опросе записать до включения плагина: `wp option update <префикс>_modules_on '["image-limit","image-sizes"]' --format=json`, префикс — slug с `_` вместо `-`. Список хранится в базе: на прод с кодом он не переносится, там функции включают на странице плагина. Файлы невыбранных не удалять: владелец включит функцию переключателем на странице проекта.
 
 ## Форма контактов
 
